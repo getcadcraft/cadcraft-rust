@@ -157,3 +157,62 @@ each button shows the same picture idea; stroke ~1.3 px at 18 px.
   `ComboBox::from_id_salt` (an empty label adds a gap after the box) and `.truncate()` (a long choice is cut with …); a
   pass egui lays out again sizes nothing (a grid's first frame), or the column's width from it would widen the dock
   panel (M17.20).
+
+## The SerenityOS window: measured from Richard's mockup (2026-11-10)
+
+> Last reviewed 2026-11-10 · Change: the SerenityOS port's window chrome, measured from the mockup before coding it
+> (the reference image is `~/cadcraft-port/…` outside the repo; the fork's own screenshot is
+> `ports/serenity/os-window.png`).
+
+The mockup is **1536×967 at 1:1** — it is *not* a rescaled 1024×768 screenshot (1525/1024 = 1.489 while 954/768 =
+1.242; the grid pitch is 27.5 px, a fractional value a resample would not produce). Read the numbers as native pixels
+of a **1408×887 window** on a 1525×954 desktop.
+
+### Bands, top to bottom
+
+| Band | height | contents |
+|---|---|---|
+| Title bar (OS-drawn) | 29 | `CadCraft — 2D drafting — Drawing1.dwg`, gradient `#601E08`→`#F2C89C` |
+| Menu bar | 26 | File Edit View Draw Modify Annotate Blocks Sheets Settings Help — **cap 13 px, the largest body text** |
+| Ribbon tab row | 32 | Draw · Modify · Annotate · Blocks · Sheets; right-aligned `Command: LINE` |
+| Tool strip | 35 | Line L · Polyline PL · Circle C · Arc A · Rectangle REC · Polygon POL · Ellipse EL · Text T · Hatch H |
+| Main body | 691 | left dock 275 · canvas 852 · right dock 262 |
+| Sheet tabs (canvas only) | 22 | `Model` · `Sheet 1` · `+` |
+| Command row | 34 | `Command:` label + a white sunken field, full width |
+| Status row | 24 | `0,0` │ Grid Ortho Polar │ Snap Track │ Dyn LWT QP · right: `CadCraft 0.8.2` (the mockup's own build; the port prints the workspace version, 0.12.1) |
+
+### The parts that matter for layout
+
+- **Docks**: left 275 px (19.5 %), right 262 px (18.6 %) of a 1408 window. The canvas keeps 852 px.
+- **Layer rows**: 22 px pitch, first row at y 220; dot 13 px at x +4, swatch 14 px at x +23, name at x +46. The
+  current row is `#84351A` with white text.
+- **Properties**: 21 px rows, label column at +7, values at +105 from the field's left edge; the label strip behind
+  the labels only (`#E8E6E0`).
+- **Status toggles**: an "on" toggle is a white box (`#FFFFFF`) 41×17, the label black.
+
+### Palette (sampled)
+
+| Role | Hex | Where |
+|---|---|---|
+| chrome face | `#D4D0C8` | every band, dock and button face |
+| raised edge / shadow | `#F6F5F4` / `#6A6A6A` | control bevels |
+| divider / control border | `#ABABAB` | band separators |
+| field / list white | `#FFFFFF` | layer list, command field, property values, plot fields |
+| canvas | `#1D232B` | the drawing area |
+| canvas grid | `#222932` | 27.5 px pitch in the mockup (a decorative grid: one cell ≈ 662 drawing units) |
+| selected layer row | `#84351A`, white text | |
+| dimension line / text | `#B79008` / `#D1A30E` | |
+| layer swatches | `#E0455A`, `#2E9E55`, `#D9A800`, `#3F6FD6` | A-WALL, A-DOOR, A-DIMS, A-TEXT |
+| text | `#000000`, secondary `#4B4744` | |
+
+### What the fork's window does with these numbers
+
+`crates/serenity-gui/src/chrome.rs` — `Metrics::default()` (bands 26/32/35/22/34/24, docks 200/190 at 1100 wide, scaled
+from the mockup's 275/262) and `ChromeTheme::default()` (the palette above). The two known fidelity gaps, both
+deliberate:
+
+- **The face is fixed width.** The 5×7 bitmap face advances `6 × (height/7)` px, so 10 px text is ~8.6 px per character
+  where the mockup's proportional face averages ~6. Everything is ~30 % wider: ten menu labels fill 1100 px, and the
+  dock hint wraps to ~24 characters a line where the mockup fits 40. A proportional face is the fix, not smaller text.
+- **No bold.** The mockup bold's its panel headers and two modal buttons; this face has one weight, so headers are
+  distinguished by position and colour only.
