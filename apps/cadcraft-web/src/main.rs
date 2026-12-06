@@ -10,7 +10,7 @@
 /// It refuses to build with wasm threads (`atomics`); the web build is single-threaded (docs/roadmap.md § Wasm threads).
 #[cfg(target_arch = "wasm32")]
 #[global_allocator]
-static ALLOC: wasmalloc::WasmAlloc = wasmalloc::WasmAlloc::new();
+static ALLOC: wasmstd::WasmAlloc = wasmstd::WasmAlloc::new();
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {

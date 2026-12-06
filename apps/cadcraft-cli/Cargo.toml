@@ -44,7 +44,6 @@ cc-io-detail.workspace = true
 cc-part.workspace = true
 cc-gcons.workspace = true
 cc-mcp.workspace = true
-cc-live.workspace = true
 serde_json.workspace = true
 # PUBLISH's PDFs logged inflated (kdiff.mjs compares them that way)
 miniz_oxide = "0.8"
@@ -54,3 +53,7 @@ cc-io-takeoff.workspace = true
 
 [dev-dependencies]
 flate2 = "1"
+
+[target.'cfg(not(target_os = "serenity"))'.dependencies]
+# the LAN live server (socket2); not available on SerenityOS yet
+cc-live.workspace = true
