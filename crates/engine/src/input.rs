@@ -44,6 +44,8 @@ pub fn select_options(lang: &Lang) -> Vec<Opt> {
         ("C", "sel.opt.crossing"),
         ("R", "sel.opt.remove"),
         ("A", "sel.opt.add"),
+        ("WP", "sel.wpoly.first"),
+        ("CP", "sel.cpoly.first"),
     ]
     .iter()
     .map(|(k, l)| Opt { key: (*k).into(), label: lang.s(l), en: None, hidden: true })

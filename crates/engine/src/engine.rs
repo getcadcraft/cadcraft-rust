@@ -38,6 +38,16 @@ pub trait Host {
     fn set_selection(&mut self, ids: &[u64]);
     /// The object under a point, if any.
     fn pick_at(&self, doc: &Doc, p: P2) -> Option<u64>;
+
+    /// Every object under a point, the nearest first (selection cycling). A window without cycling picks the top one.
+    fn pick_all(&self, doc: &Doc, p: P2) -> Vec<u64> {
+        self.pick_at(doc, p).into_iter().collect()
+    }
+
+    /// Settings › Selection cycling: a click where several objects overlap goes through them, one per click.
+    fn selection_cycling(&self) -> bool {
+        false
+    }
     /// The objects a window (or crossing window) selects.
     fn pick_window(&self, doc: &Doc, w: &Bounds, crossing: bool) -> Vec<u64>;
     /// Rubber-band entities to draw over the drawing (handed over: the host keeps them without a copy).
@@ -97,6 +107,13 @@ pub trait Host {
     fn find_dialog(&mut self) -> bool {
         false
     }
+    /// LAYERSTATE when the window has a layer-states dialog: the command hands the request over and the dialog does the
+    /// work (one change per operation, so each is its own undo step); `false` runs the command's own prompts. The
+    /// reference's `host.layerStates({ focusName })`.
+    fn layer_states(&mut self, _focus: Option<String>) -> bool {
+        false
+    }
+
     /// The time now, in ms since 1970 (a new sheet's title block dates itself; the engine reads no clock itself).
     fn now_ms(&self) -> Option<f64> {
         None
@@ -213,6 +230,30 @@ pub trait Host {
     /// `host.openLibrary()` (LIBRARY): open the library panel → false when the host has none.
     fn open_library(&mut self) -> bool {
         false
+    }
+    /// `host.etransmit` (ETRANSMIT): open the pack dialog → false when the host has none.
+    fn open_etransmit(&mut self) -> bool {
+        false
+    }
+    /// `host.gisImport` (GISIMPORT): open the GIS import dialog → false when the host has none.
+    fn open_gis_import(&mut self) -> bool {
+        false
+    }
+    /// `host.pageSetup` (PAGESETUP): open the named-page-setups dialog → false when the host has none. The dialog edits
+    /// `doc.meta.pageSetups` through `cc_io_cad::pagesetup` (each operation one undo step).
+    fn page_setup(&mut self) -> bool {
+        false
+    }
+    /// `host.blockParamsManager({ name, ref })` (BPARAMS): open the block Parameters manager on `name`, with the
+    /// selected reference's own values when `reference` is one → false when the host has no such panel.
+    fn block_params(&mut self, _name: &str, _reference: Option<u64>) -> bool {
+        false
+    }
+    /// `host.plotStyles(current)` (PLOTSTYLES): the plot style table editor, told which table is current → the table
+    /// chosen (`Now(Some)`, the dialog already changed `doc.meta.plotStyles`), `Now(None)` when it closed with nothing
+    /// chosen, or `Unsupported` when the host has no editor (0.12.1 `c.host.plotStyles`).
+    fn plot_styles(&mut self, _current: &str) -> Pick<Option<String>> {
+        Pick::Unsupported
     }
     /// `host.library()` (INSERT, Library): the panel picks an item (and its slug); later through
     /// [`Engine::deliver_library_item`].
@@ -519,6 +560,8 @@ pub struct State {
     pub last: Option<&'static str>,
     /// for @ input
     pub last_point: Option<P2>,
+    /// selection cycling: the point, the objects under it and which one the last click took
+    pub cycle_at: Option<(P2, Vec<u64>, usize)>,
     /// the rubber-band base (ortho and direct distance use it)
     pub base: Option<P2>,
     pub(crate) preview_fn: Option<PreviewFn>,
@@ -564,6 +607,9 @@ pub struct State {
     pub zone: Option<cc_clock::Zone>,
     /// the interpreter's caps (None: cc-lisp's defaults)
     pub lisp_limits: Option<cc_lisp::Limits>,
+    /// Settings › CadCraft › Decimal comma (ORS2.7): a comma is the decimal mark of typed input. Off by default; the
+    /// window sets it, and the command line reads it through [`Engine::set_decimal_comma`].
+    pub decimal_comma: bool,
 }
 
 /// What the engine and its commands share.
@@ -640,11 +686,22 @@ impl Shared {
 
     /// `engine.text(raw)` while a question waits: what it does to the question.
     pub(crate) fn text_act(&self, raw: &str) -> Act {
-        let typed = js::trim(raw).to_string();
         let Some((kind, opts, set)) = self.waiting_info() else { return Act::Stay };
         if kind == Kind::Text {
             return Act::Resolve(Reply::Str(raw.to_string()));
         }
+        // decimalcomma.js `typedText`: the typed text under the setting, by the kind of question it answers. A text
+        // question keeps its text as typed (that is why the early return is above).
+        let raw = if self.st.borrow().decimal_comma {
+            match kind {
+                Kind::Point => cc_cad_geom::decimalcomma::point_text(raw, false),
+                Kind::Distance | Kind::Number | Kind::Angle => cc_cad_geom::decimalcomma::number_text(raw),
+                _ => raw.to_string(),
+            }
+        } else {
+            raw.to_string()
+        };
+        let typed = js::trim(&raw).to_string();
         if kind == Kind::Select && typed.is_empty() {
             return Act::Resolve(Reply::Set(set));
         }
@@ -777,7 +834,22 @@ impl Shared {
                 }
             },
             Kind::Select => {
-                let id = self.host.borrow().pick_at(&self.doc.borrow(), raw);
+                let ids = {
+                    let d = self.doc.borrow();
+                    self.host.borrow().pick_all(&d, raw)
+                };
+                let id = if ids.len() > 1 && self.host.borrow().selection_cycling() {
+                    // 0.12.1 ORS3.5: a click where several objects overlap goes through them, one per click
+                    let mut st = self.st.borrow_mut();
+                    let i = match &st.cycle_at {
+                        Some((p, list, i)) if *p == raw && *list == ids => i.saturating_add(1).checked_rem(ids.len()).unwrap_or(0),
+                        _ => 0,
+                    };
+                    st.cycle_at = Some((raw, ids.clone(), i));
+                    ids.get(i).copied()
+                } else {
+                    ids.first().copied()
+                };
                 let Some(id) = id else { return (Act::Stay, false) };
                 let shift = self.host.borrow().shift();
                 let set = self.with_set(|s| {
@@ -858,6 +930,10 @@ impl Engine {
         doc.unnamed_view = lang.s("field.vpview.none");
         // constraints: the drawing's edit hook, the catalog its notes come from, a file's constraints resolved
         cc_gcons::install();
+        // dims-assoc.js `installDimAssoc(Doc)`: tied dimensions follow their objects (cc-cad's edit hook)
+        cc_cad::dimassoc::install();
+        // ... and the automatic break gaps stay true when objects move (the same hook's `breakCuts` pass)
+        cc_cad_geom::dimbreak::install();
         cc_cad::i18n::set_catalog(lang.cat());
         cc_gcons::finish_load(&mut doc);
         let sh = Rc::new(Shared {
@@ -905,6 +981,15 @@ impl Engine {
     }
     pub fn busy(&self) -> bool {
         self.running().is_some()
+    }
+    /// Settings › CadCraft › Decimal comma (`decimalComma.on`, 0.12 ORS2.7): a comma in typed input is the decimal
+    /// mark. Off by default; the settings dialog owns the switch and the command line reads it.
+    pub fn set_decimal_comma(&self, on: bool) {
+        self.sh.st.borrow_mut().decimal_comma = on;
+    }
+    /// Is the decimal comma on?
+    pub fn decimal_comma(&self) -> bool {
+        self.sh.st.borrow().decimal_comma
     }
     /// A line on the command line's history (Studio Live's messages, the window's own words).
     pub fn print(&self, s: &str) {
@@ -1488,6 +1573,26 @@ impl Ctx {
         self.print(&msg);
     }
 
+    /// The corners of a typed polygon (`WP` / `CP`): "first point", then "next point, Enter to close", `U` undoing one.
+    async fn polygon_points(&self, window: bool) -> R<Vec<P2>> {
+        let mut pts: Vec<P2> = Vec::new();
+        loop {
+            let prompt =
+                if pts.is_empty() { self.t(if window { "sel.wpoly.first" } else { "sel.cpoly.first" }) } else { self.t("sel.poly.next") };
+            let mut opts = Opts { base: pts.last().copied(), none: true, ..Opts::default() };
+            if !pts.is_empty() {
+                opts.options = vec![crate::input::opt(&self.sh.lang, "U", &self.t("opt.undo"))];
+            }
+            match self.point(prompt, opts).await? {
+                Reply::Point(p, _) => pts.push(p),
+                Reply::Opt(k) if k == "U" => {
+                    pts.pop();
+                }
+                _ => return Ok(pts),
+            }
+        }
+    }
+
     /// A selection option typed at "Select objects" → true when handled here.
     async fn select_option(&self, key: &str, set: &mut IdSet, remove: bool) -> R<bool> {
         let keep = self.st().preview_fn.clone();
@@ -1509,6 +1614,24 @@ impl Ctx {
                     return Ok(true);
                 }
                 self.take(&ids, set, remove);
+                Ok(true)
+            }
+            "WP" | "CP" => {
+                // 0.12.1 `polygonSelect`: corners until Enter, U undoes one, then the lasso's own polygon test
+                let pts = self.polygon_points(key == "WP").await?;
+                if pts.len() < 3 {
+                    self.print(&self.t("sel.poly.few"));
+                    return Ok(true);
+                }
+                let ids = {
+                    let d = self.sh.doc.borrow();
+                    let ents: Vec<Entity> = d.entities().filter(|e| d.editable(e)).cloned().collect();
+                    crate::selectpoly::poly_hits(&ents, &pts, key, Some(&d.blocks))
+                };
+                self.take(&ids, set, remove);
+                if !remove {
+                    self.st().sel_windows.push(SelWin::Poly(pts));
+                }
                 Ok(true)
             }
             "W" | "C" => {

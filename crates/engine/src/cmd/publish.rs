@@ -67,13 +67,14 @@ pub async fn publish(c: Ctx) -> R {
         let doc: &cc_cad::Doc = &d;
         let mono = ink != "color";
         let one = |l: &&cc_cad::Layout| display_list(doc, &layout_sheet(doc, l), mono);
-        // each sheet's display list on its own thread natively (the drawing is only read)
-        #[cfg(not(target_arch = "wasm32"))]
+        // each sheet's display list on its own thread where there are several cores (the drawing is only read); SerenityOS
+        // is uniprocessor here, where a pool would only add scheduling to one core
+        #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
         let lists: Vec<_> = {
             use rayon::prelude::*;
             lays.par_iter().map(one).collect()
         };
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
         let lists: Vec<_> = lays.iter().map(one).collect();
         let name = d.meta.get("name").filter(|v| js::truthy(Some(v))).map_or_else(|| "Drawing1".into(), js::to_js_string);
         (to_pdf_pages(&lists, pen, &name, &names, date, true), name)

@@ -20,10 +20,16 @@ use crate::prompt::CmdError;
 use crate::ucs::{active_ucs, ang_of, to_ucs};
 
 /// `dimEnt(c, e)`: a dimension on the current layer with the current dimension style.
-fn dim_ent(c: &Ctx, d: Dim) -> Entity {
+pub(crate) fn dim_ent(c: &Ctx, d: Dim) -> Entity {
     let st = c.doc().current.dim.clone();
     let d = Dim { text: Some(d.text.unwrap_or_default()), st: Some(d.st.unwrap_or(st)), ..d };
     ent(c, Geo::Dim(d))
+}
+
+/// `said(c, made)`: remember the dimension the session made and print its value, as DIMJOGGED does.
+pub(crate) fn said(c: &Ctx, made: &Entity) {
+    c.st().memo.last_dim = made.id;
+    c.print(&c.tv("dimx.text", &[("v", format_measure(made, None))]));
 }
 
 type Make = Rc<dyn Fn(&Ctx, P2, Option<f64>, &str) -> Option<Entity>>;
@@ -431,5 +437,102 @@ pub async fn dimlunit(c: Ctx) -> R {
     c.sh().doc.borrow_mut().current.dim.insert("lunit".into(), num(f64::from(code)));
     let name_key = usize::try_from(code.saturating_sub(1)).ok().and_then(|i| LUNIT_NAMES.get(i)).copied().unwrap_or("opt.lunit.decimal");
     c.print(&c.tv("cmd.dimlunit.set", &[("v", code.to_string()), ("format", c.t(name_key))]));
+    Ok(())
+}
+
+/// DIMTEDIT, the dimension text grip's command (`commands.js`; `dimtext-grip.js` owns the grip and `tp`). Left, Right
+/// and Center move the text beside the first or second extension line or back to the middle (the style's `just`);
+/// Home puts it back where the style puts it (no `trot`, no `tp`, no `just`); Angle turns it (`trot`). One undo step.
+fn dim_kind(e: &Entity) -> &str {
+    if let Geo::Dim(d) = &e.geo { d.kind() } else { "" }
+}
+
+/// `changeDims`: one undo step over the ids, each changed object dropped from any imported picture (`block`).
+fn change_dims(c: &Ctx, label: &str, ids: &[u64], f: impl Fn(&Entity) -> Option<Entity>) -> R {
+    c.change(label, |doc| {
+        for &id in ids {
+            let Some(e) = doc.get(id).cloned() else { continue };
+            if let Some(mut n) = f(&e) {
+                if let Geo::Dim(d) = &mut n.geo {
+                    d.block = None;
+                }
+                doc.update(id, n)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+pub async fn dimtedit(c: Ctx) -> R {
+    let list = crate::cmd::dimassoc::pick_dims(&c, c.t("cmd.dimtedit.select")).await?;
+    if list.is_empty() {
+        return Ok(());
+    }
+    let options = vec![
+        c.opt("L", &c.t("cmd.dimtedit.left")),
+        c.opt("R", &c.t("cmd.dimtedit.right")),
+        c.opt("C", &c.t("cmd.dimtedit.center")),
+        c.opt("H", &c.t("cmd.dimedit.home")),
+        c.opt("A", &c.t("cmd.dimtedit.angle")),
+    ];
+    let k = c.keyword(c.t("cmd.dimtedit.option"), Opts { options, default: Some(Def::Str("C".into())), ..Opts::default() }).await?;
+    let o = match k {
+        Reply::Opt(s) | Reply::Str(s) => s,
+        _ => "C".to_string(),
+    };
+    match o.as_str() {
+        "A" => {
+            let r = c.angle(c.t("cmd.dimedit.rotate.angle"), Opts { default: Some(Def::Num(0.0)), ..Opts::default() }).await?;
+            let a = match r {
+                Reply::Num(a) => a,
+                _ => 0.0,
+            };
+            change_dims(&c, "DIMTEDIT", &list, |e| {
+                let mut n = e.clone();
+                if a.is_finite() && a != 0.0 {
+                    n.extra.insert("trot".into(), num(norm_angle(a)));
+                } else {
+                    n.extra.remove("trot");
+                }
+                Some(n)
+            })?;
+        }
+        "H" => {
+            change_dims(&c, "DIMTEDIT", &list, |e| {
+                let mut n = e.clone();
+                if let Geo::Dim(d) = &mut n.geo {
+                    let mut st = d.st.clone().unwrap_or_default();
+                    st.remove("just");
+                    d.st = Some(st);
+                }
+                n.extra.remove("trot");
+                n.extra.remove("tp");
+                Some(n)
+            })?;
+        }
+        _ => {
+            let just = match o.as_str() {
+                "L" => 1.0,
+                "R" => 2.0,
+                _ => 0.0,
+            };
+            let lin: Vec<u64> =
+                list.iter().copied().filter(|id| c.doc().get(*id).is_some_and(|e| matches!(dim_kind(e), "linear" | "aligned"))).collect();
+            if lin.len() < list.len() {
+                let vars = [("n", list.len().saturating_sub(lin.len()).to_string())];
+                c.print(&c.tv("cmd.dimtedit.linear.only", &vars));
+            }
+            change_dims(&c, "DIMTEDIT", &lin, |e| {
+                let mut n = e.clone();
+                if let Geo::Dim(d) = &mut n.geo {
+                    let mut st = d.st.clone().unwrap_or_default();
+                    st.insert("just".into(), num(just));
+                    d.st = Some(st);
+                }
+                Some(n)
+            })?;
+        }
+    }
+    c.print(&c.tv("cmd.dimedit.done", &[("n", list.len().to_string())]));
     Ok(())
 }
