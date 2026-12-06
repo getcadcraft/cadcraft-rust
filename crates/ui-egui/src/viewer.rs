@@ -351,6 +351,8 @@ pub fn open_drawing(app: &mut UiApp, f: &ImportedFile) {
     if ok {
         app.source = Some(f.clone());
         resolve_pictures(app);
+        // 0.12.1 BK.8: a drawing that states no units is asked about before it is used, and the answer is remembered
+        crate::unitsdlg::offer(app, &f.name, f.name.rsplit('.').next().unwrap_or(""), f.bytes.len());
     }
 }
 

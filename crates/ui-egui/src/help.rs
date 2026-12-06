@@ -775,6 +775,9 @@ pub fn panel(app: &mut UiApp, ui: &mut egui::Ui) {
         |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(s("shell.help.title")).strong().family(crate::theme::bold_family()).size(15.0).color(t.text_strong));
+                if ui.add(crate::shell::Btn::new(crate::edit::lang_text("shell.newhere.title", &[]))).clicked() {
+                    act = Some(("app.newhere", Params::default()));
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("×").on_hover_text(s("shell.help.close.title")).clicked() {
                         act = Some(("help.close", Params::default()));

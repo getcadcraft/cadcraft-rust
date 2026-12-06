@@ -76,7 +76,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "settings.set",
         "Settings: change one",
         "",
-        "{name: \"lang=en|es-MX\" | \"theme=model|paper|system|medium-dark|medium-light|contrast\" | \"zoom=<0.5–2>\" | CadCraft's: \"cad.cursor=small|medium|large\" | \"cad.paste=lower-left|center\" | \"cad.pick=add|replace\" | \"cad.lasso=lasso|box\" | \"cad.corner=auto|cube|axes|none\" | \"cad.tabs=full|number\" | ModelCraft's: \"mc.keys=sketchup|blender\" | \"mc.scroll=auto|mouse|trackpad\" | \"mc.touch2=pan|orbit\" | \"mc.snap=true|false\" | \"mc.collide=true|false\" | \"mc.corner=cube|axes|none\"} → applies at once",
+        "{name: \"lang=en|es-MX\" | \"theme=model|paper|system|medium-dark|medium-light|contrast\" | \"zoom=<0.5–2>\" | CadCraft's: \"cad.cursor=small|medium|large\" | \"cad.paste=lower-left|center\" | \"cad.pick=add|replace\" | \"cad.lasso=lasso|box\" | \"cad.corner=auto|cube|axes|none\" | \"cad.presentation=ribbon|classic\" | \"cad.tabs=full|number\" | ModelCraft's: \"mc.keys=sketchup|blender\" | \"mc.scroll=auto|mouse|trackpad\" | \"mc.touch2=pan|orbit\" | \"mc.snap=true|false\" | \"mc.collide=true|false\" | \"mc.corner=cube|axes|none\"} → applies at once",
     ),
 ];
 
@@ -160,8 +160,13 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
                 _ if k.starts_with("mc.") => {
                     app.set_mc_setting(k.trim_start_matches("mc."), v)?;
                 }
+                "cad.tour" => {
+                    app.tour.start();
+                    app.settings.open = false;
+                }
                 _ if k.starts_with("cad.") => {
-                    app.cadset.set(k.trim_start_matches("cad."), v)?;
+                    let active = app.active_app();
+                    app.cadset.set_for(k.trim_start_matches("cad."), v, active)?;
                     crate::cadset::push(app);
                 }
                 _ => return Err(format!("settings.set: no setting {k} (lang, theme, zoom, cad.*, mc.*)")),

@@ -180,6 +180,10 @@ impl std::fmt::Debug for Recovery {
 }
 
 impl Recovery {
+    /// The "Recover your work?" dialog is on screen (typing anywhere: a dialog keeps the keyboard).
+    pub fn dialog_open(&self) -> bool {
+        self.dlg.is_some()
+    }
     /// The tracked drawing's document id ("tab1" …).
     pub fn tab_id(&self) -> Option<&str> {
         self.tab.as_ref().map(|t| t.id.as_str())

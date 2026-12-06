@@ -1,0 +1,16 @@
+[package]
+name = "cc-ribbon"
+description = "CadCraft L0: the command data the toolbar, the ribbon and the SerenityOS window share (input-cadcraft.js COMMANDS / STYLES and ui.inc's toolbar), with labels as keys."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 0
+
+[lints]
+workspace = true

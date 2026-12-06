@@ -15,6 +15,7 @@
     clippy::indexing_slicing
 )]
 
+pub mod about;
 pub mod autocount;
 pub mod bimclip;
 pub mod bimedit;
@@ -28,6 +29,7 @@ pub mod bimplan;
 pub mod bimres;
 pub mod bimsheets;
 pub mod bimtools;
+pub mod blockparams_ui;
 pub mod cad3dtab;
 pub mod cadlive;
 pub mod cadprops;
@@ -68,6 +70,7 @@ pub mod civilterrain;
 pub mod civiltools;
 pub mod civilview;
 pub mod cloudview;
+pub mod cycle;
 pub mod detail3d;
 pub mod detailcorner;
 pub mod detaildrag;
@@ -83,11 +86,17 @@ pub mod document;
 pub mod dwg3d;
 pub mod dwgequip;
 pub mod edit;
+pub mod fit;
+pub mod hardware;
 pub mod help;
 mod help_files;
 pub mod hub;
 pub mod ifc3d;
+pub mod importunits;
 pub mod lang;
+pub mod layerfilters_ui;
+pub mod layerstates_ui;
+pub mod layout;
 pub mod libdlg;
 pub mod lispdlg;
 pub mod live;
@@ -143,6 +152,8 @@ pub mod pdfcmd;
 pub mod pdfview;
 pub mod picmesh;
 pub mod plotdlg;
+pub mod popfit;
+pub mod problems;
 pub mod qr;
 pub mod qsdlg;
 pub mod recover;
@@ -160,11 +171,16 @@ pub mod takeoffrev;
 pub mod takeoffsnap;
 pub mod takeofftools;
 pub mod theme;
+pub mod tips;
 pub mod tkbench;
+pub mod tour;
+pub mod typing;
+pub mod unitsdlg;
 pub mod view3d;
 pub mod viewer;
 pub mod viewshot;
 pub mod winsetdlg;
+pub mod workspace;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -399,6 +415,44 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{factor?: number, minutes east of UTC (±1560)} → the zone the local-time fields of exports and lists are written in (zip dates, LandXML date / time, KISS header, XLSX / BCF zips, MarkupCraft's list dates), fixed; no factor = the machine's zone (the default)",
     ),
+    (
+        "units.forget",
+        "Units: forget the remembered answers",
+        "",
+        "{} → the next file without units is asked about again (0.12.1 import-units.js)",
+    ),
+    (
+        "problems.open",
+        "Problems",
+        "",
+        "{} → the drawing's findings (zero-length objects, exact duplicates, substituted fonts) with their fixes (0.12.1 Problems panel)",
+    ),
+    ("problems.close", "Problems: close", "", "{}"),
+    ("problems.scan", "Problems: check the drawing now", "", "{}"),
+    ("problems.filter", "Problems: show one severity", "", "{name: all|error|warning|note}"),
+    (
+        "problems.accept",
+        "Problems: accept one",
+        "",
+        "{name: \"<problem id>|<by>|<reason>\"} → a warning or note may be accepted without a reason; an error needs one",
+    ),
+    ("problems.unaccept", "Problems: take an acceptance back", "", "{name: problem id}"),
+    (
+        "problems.fix",
+        "Problems: run one fix",
+        "",
+        "{name: \"<problem id>|<fix id>\"} → selects the objects and erases them in one undo step",
+    ),
+    ("problems.report", "Problems: the check report", "", "{} → shows the report page"),
+    ("app.about", "About CadCraft", "", "{} → About › Report a problem"),
+    ("app.newhere", "I'm new…", "", "{} → the guided tour (0.12.1 devshell app-newhere.js), from the first step"),
+    ("tour.open", "Tour: a step", "", "{index?: 0–4} → opens the tour at that step (default 0)"),
+    ("tour.next", "Tour: next", "", "{} → the next step; at the last step this finishes and remembers it"),
+    ("tour.back", "Tour: back", "", "{}"),
+    ("tour.close", "Tour: close", "", "{} → closes; remembers it as skipped when it was not remembered before"),
+    ("tour.skip", "Tour: skip", "", "{} → closes and remembers it"),
+    ("tour.task", "Tour: what you mostly do", "", "{index: 0–7} → the task the eight-apps step suggests an app for"),
+    ("tour.offer.no", "Tour: no thanks", "", "{} → the one-time offer's No thanks"),
 ];
 
 /// modelcraft.js importFile's message for an import (`app.import.skp.done`, `app.import.dae`, `app.import.site` …):
@@ -585,12 +639,36 @@ pub struct UiApp {
     pub cadprops: cadprops::CadProps,
     /// Settings › CadCraft
     pub cadset: cadset::CadSet,
+    /// the "the menus do not fit this window" question (0.12.1 app-fit.js)
+    pub fit: fit::FitUi,
+    /// units asked once on import (0.12.1 app-import-units.js)
+    pub units: unitsdlg::UnitsUi,
+    /// the Problems panel (0.12.1 problems.js)
+    pub problems: problems::ProblemsUi,
+    /// About › Report a problem (0.12.1 app-about.js)
+    pub about: about::AboutUi,
+    /// The "I'm new…" guided tour (0.12.1 devshell app-newhere.js)
+    pub tour: tour::Tour,
+    /// the selection-cycling list at the pointer (0.12.1 cadui-cycle-list.js)
+    pub cycle: cycle::CycleUi,
+    /// the block Parameters manager (0.12.1 blockparams-ui.js)
+    pub bp: blockparams_ui::BpUi,
+    /// the drawing area's rectangle last frame (x, y, w, h), for app-fit.js's measurement
+    last_canvas: Option<(f64, f64, f64, f64)>,
+    /// the frame's clock when the window first drew (app-fit.js's settle)
+    started: f64,
     /// Settings › ModelCraft
     pub mcset: mcset::McSet,
     /// the drafting editor's 3D tab (M4.25)
     pub tab3d: cad3dtab::Tab3d,
     /// the drafting editor's Plot dialog (M4.12)
     pub plot: plotdlg::PlotDlg,
+    /// the drafting editor's page setup manager (0.12.1 `PAGESETUP`)
+    pub psdlg: plotdlg::PageSetupDlg,
+    /// the Layer states dialog and the properties a restore takes (0.12.1 `layerstates-ui.js`)
+    pub layer_states: layerstates_ui::LayerStatesDlg,
+    /// the layer filter bar's state (0.12.1 `layerfilters-ui.js`)
+    pub layer_filters: layerfilters_ui::LayerFiltersUi,
     /// INSERT, File's "Insert from" dialog / a question with buttons
     pub choose: Option<libdlg::ChooseDlg>,
     /// the library panel (LIBRARY, INSERT Library)
@@ -629,6 +707,12 @@ pub struct UiApp {
     pub save_format: String,
     /// input events held back to the next frame (everything after an Enter: one answer per frame)
     held: Vec<egui::Event>,
+    /// what owned the keyboard in the last frame (typing anywhere: typing.rs)
+    pub typing: typing::FocusState,
+    /// an Enter pressed with the page focused: the command line submits this frame (typing anywhere)
+    enter_to_cmd: bool,
+    /// an Escape pressed with the page focused: the command line cancels this frame
+    esc_anywhere: bool,
     /// an open CivilCraft project (civilview.rs)
     pub civil: Option<civilview::CivilView>,
     /// an open DetailCraft model (detailview.rs)
@@ -643,6 +727,9 @@ pub struct UiApp {
     pub bimh: bimedit::Host,
     /// the drafting editor's ribbon / toolbar and its style (ribbon.rs)
     pub ribbon: ribbon::Bar,
+    /// the classic workspace's floating bars (S8b): the mode itself is kept with the other preferences
+    /// (`CadSet::presentation`), the floats are per window
+    pub workspace: workspace::State,
     /// recovery copies of the drawing being edited and the "Recover your work?" dialog (recover.rs)
     pub recovery: recover::Recovery,
     /// Settings: language, theme, panel text size (settings.rs)
@@ -716,9 +803,21 @@ impl Default for UiApp {
             editor: None,
             cadprops: cadprops::CadProps::default(),
             cadset: cadset::CadSet::default(),
+            fit: fit::FitUi::default(),
+            units: unitsdlg::UnitsUi::default(),
+            problems: problems::ProblemsUi::default(),
+            about: about::AboutUi::default(),
+            tour: tour::Tour::default(),
+            cycle: cycle::CycleUi::default(),
+            bp: blockparams_ui::BpUi::default(),
+            last_canvas: None,
+            started: 0.0,
             mcset: mcset::McSet::default(),
             tab3d: cad3dtab::Tab3d::default(),
             plot: plotdlg::PlotDlg::default(),
+            psdlg: plotdlg::PageSetupDlg::default(),
+            layer_states: layerstates_ui::LayerStatesDlg::default(),
+            layer_filters: layerfilters_ui::LayerFiltersUi::default(),
             choose: None,
             lib: libdlg::LibPanel::default(),
             lisp: lispdlg::LispUi::default(),
@@ -738,6 +837,9 @@ impl Default for UiApp {
             source: None,
             save_format: "2018".into(),
             held: Vec::new(),
+            typing: typing::FocusState::default(),
+            enter_to_cmd: false,
+            esc_anywhere: false,
             civil: None,
             detail: None,
             part: None,
@@ -745,6 +847,7 @@ impl Default for UiApp {
             hub: hub::Hub::default(),
             bimh: bimedit::Host::default(),
             ribbon: ribbon::Bar::default(),
+            workspace: workspace::State::default(),
             recovery: recover::Recovery::default(),
             settings: settings::Settings::default(),
             viewer: viewer::Viewer::default(),
@@ -2184,6 +2287,10 @@ impl UiApp {
             id if id.starts_with("detail.") => return detailview::run(self, id, params),
             id if id.starts_with("hub.") => return hub::run(self, id, params),
             id if id.starts_with("settings.") => return settings::run(self, id, params),
+            id if id.starts_with("units.") => return unitsdlg::run(self, id, params),
+            id if id.starts_with("problems.") => return problems::run(self, id, params),
+            id if id == "app.about" || id.starts_with("about.") => return about::run(self, id, params),
+            id if id == "app.newhere" || id.starts_with("tour.") => return tour::run(self, id, params),
             id if id.starts_with("viewer.") => return viewer::run(self, id, params),
             id if id.starts_with("help.") => return help::run(self, id, params),
             id if id.starts_with("props.") => return cadprops::run(self, id, params),
@@ -2226,6 +2333,22 @@ impl UiApp {
             let _ = cadprops::run(self, if open { "props.open" } else { "props.close" }, &Params::default());
         }
         let Some(ed) = self.editor.as_mut() else { return };
+        if ed.hs.borrow_mut().layer_states_open {
+            ed.hs.borrow_mut().layer_states_open = false;
+            self.layer_states.open = true;
+        }
+        if std::mem::take(&mut ed.hs.borrow_mut().pagesetup_open) {
+            self.psdlg.open = true;
+            self.psdlg.from_plot = false;
+            self.psdlg.note.clear();
+            let (ps, cur) = {
+                let doc = ed.eng.doc();
+                let ps = plotdlg::page_setups(&doc);
+                let n = cc_io_cad::pagesetup::current_name(&ps, doc.layout().map(|l| l.name.as_str()));
+                (ps, (!n.is_empty()).then_some(n))
+            };
+            self.psdlg.sel = cur.or_else(|| ps.setups.first().map(|s| s.name.clone())).unwrap_or_default();
+        }
         let (plot_req, plot_win) = {
             let mut h = ed.hs.borrow_mut();
             (std::mem::take(&mut h.plot_open), h.plot_window.take())
@@ -2400,6 +2523,24 @@ impl UiApp {
         self.sync_editor();
     }
 
+    /// The dialogs that take the keyboard from the command line (typing anywhere: `typing::Modals`). The reference
+    /// asks `document.querySelector('dialog[open]')`; here every dialog the window can draw says whether it is open.
+    fn modals(&self) -> typing::Modals {
+        typing::Modals {
+            settings: self.settings.open,
+            plot: self.plot.open,
+            page_setup: self.psdlg.open,
+            layer_states: self.layer_states.open,
+            choose: self.choose.is_some(),
+            quick_select: self.caddlg.qs.is_some(),
+            find: self.caddlg.find.is_some(),
+            about: self.about.open,
+            units: false,
+            tour: self.tour.open && !self.tour.away,
+            other: self.recovery.dialog_open() || self.fit.open,
+        }
+    }
+
     /// `run_ui` for the panels in other modules.
     pub(crate) fn run_ui_pub(&mut self, id: &str, params: &Params) {
         self.run_ui(id, params);
@@ -2422,6 +2563,40 @@ impl UiApp {
             let mut ev = std::mem::take(&mut self.held);
             ev.append(&mut raw.events);
             raw.events = ev;
+        }
+        // Typing anywhere (0.12.1 cadcraft.js's document keydown, app-input-ui.js's capture handler): with no dialog
+        // and no other text field owning the keyboard, a typed character goes to the command line even when the
+        // pointer is on the drawing, a button or the status bar. The dialog's own focused field keeps its text.
+        if self.editor.is_some() {
+            let modals = self.modals();
+            let focus = self.typing;
+            if modals.any() {
+                // a dialog with no focused field blocks the command line behind it
+                if !focus.other_field {
+                    raw.events.retain(|e| !matches!(e, egui::Event::Text(_)));
+                }
+            } else if !focus.other_field && !focus.command_line {
+                let mut typed = String::new();
+                raw.events.retain(|e| match e {
+                    egui::Event::Text(t) if typing::is_typing(t) => {
+                        typed.push_str(t);
+                        false
+                    }
+                    _ => true,
+                });
+                if !typed.is_empty()
+                    && let Some(ed) = self.editor.as_mut()
+                {
+                    typing::append_typed(&mut ed.line, &typed);
+                }
+                let (enter, esc) = raw.events.iter().fold((false, false), |(enter, esc), e| match e {
+                    egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } => (true, esc),
+                    egui::Event::Key { key: egui::Key::Escape, pressed: true, .. } => (enter, true),
+                    _ => (enter, esc),
+                });
+                self.enter_to_cmd |= enter;
+                self.esc_anywhere |= esc;
+            }
         }
         if self.editor.is_none() {
             return;
@@ -2557,10 +2732,25 @@ impl UiApp {
             cadprops::panel(self, ui);
         }
         settings::window(self, &ctx);
+        unitsdlg::window(self, &ctx);
+        fit::window(self, &ctx);
+        problems::window(self, &ctx);
+        about::window(self, &ctx);
+        tour::window(self, &ctx);
+        blockparams_ui::window(self, &ctx);
+        if let Some(id) = cycle::window(self, &ctx)
+            && let Some(ed) = self.editor.as_mut()
+        {
+            ed.hs.borrow_mut().selection = vec![id];
+            self.sync_editor();
+        }
         inputdlg::sync(self, ctx.input(|i| i.time));
         inputdlg::window(self, &ctx);
         viewer::frame(self, &ctx);
         plotdlg::window(self, &ctx);
+        plotdlg::pagesetup_window(self, &ctx);
+        layerstates_ui::window(self, &ctx);
+        layerfilters_ui::window(self, &ctx);
         cadprops::quick_window(self, &ctx);
         cadprops::custom_window(self, &ctx);
         winsetdlg::window(self, &ctx);
@@ -2864,7 +3054,9 @@ impl UiApp {
                                     ui.spacing_mut().item_spacing.x = 9.0;
                                     shell::swatch(ui, &t, 18.0, app_colour);
                                 }
-                                home |= shell::app_name(ui, &t, name, slug != "studio").on_hover_text(home_tip).clicked();
+                                let app_name_resp = shell::app_name(ui, &t, name, slug != "studio");
+                                self.tour.anchors.app_bar = Some(app_name_resp.rect);
+                                home |= app_name_resp.on_hover_text(home_tip).clicked();
                                 ui.spacing_mut().item_spacing.x = 16.0;
                                 // "Rust test version": a test version of CadCraft (CLAUDE.md § 15), in 0.7's area chip
                                 shell::chip(ui, "Rust test version", app_colour);
@@ -3084,10 +3276,9 @@ impl UiApp {
         let mut act: Option<(&str, Params)> = None;
         let t = self.tokens;
         // laid out right to left: Settings, Help, Recent files (0.7's bordered app-bar buttons)
-        if shell::bar_button(ui, &t, "gear", &lang::shell("shell.bar.settings", &[]), self.settings.open)
-            .on_hover_text(settings::title(self))
-            .clicked()
-        {
+        let gear = shell::bar_button(ui, &t, "gear", &lang::shell("shell.bar.settings", &[]), self.settings.open);
+        self.tour.anchors.settings = Some(gear.rect);
+        if gear.on_hover_text(settings::title(self)).clicked() {
             act = Some(("settings.open", Params::default()));
         }
         // Studio Live (0.5 help "Work together live": "Choose Live in the app's bar"): the app's Live window
@@ -3100,10 +3291,9 @@ impl UiApp {
                 act = Some((prefix, Params { name: Some("open".into()), ..Default::default() }));
             }
         }
-        if shell::bar_button(ui, &t, "question-circle", &lang::cad("input.cmd.app.help"), self.help.open)
-            .on_hover_text(lang::shell("shell.bar.help.title", &[("key", "F1".into())]))
-            .clicked()
-        {
+        let help = shell::bar_button(ui, &t, "question-circle", &lang::cad("input.cmd.app.help"), self.help.open);
+        self.tour.anchors.help = Some(help.rect);
+        if help.on_hover_text(lang::shell("shell.bar.help.title", &[("key", "F1".into())])).clicked() {
             act = Some(("help.toggle", Params::default()));
         }
         let recent = self.hub.recent.clone();
@@ -3275,6 +3465,14 @@ impl UiApp {
     /// section (the current layer's dot, each layer's swatch and name, its eye), and while editing Blocks and Sheet
     /// set; the Drawing section's facts last.
     fn layers_panel(&mut self, ui: &mut egui::Ui) {
+        // the layer filter bar (0.12.1 layerfilters-ui.js): the filter in use narrows the list below
+        layerfilters_ui::bar(self, ui);
+        // the layer states drop-down (0.12.1 buildStatesBar): choosing a state restores it with the properties last chosen
+        if let Some(lines) = layerstates_ui::bar(self, ui) {
+            for l in lines {
+                self.run_ui("cmd.line", &Params { name: Some(l), ..Params::default() });
+            }
+        }
         let t = self.tokens;
         let Some(doc) = &self.doc else { return };
         let layers: Vec<(String, Color32)> = doc
@@ -3290,6 +3488,10 @@ impl UiApp {
             })
             .collect();
         let mut layers = layers;
+        // the filter in use (0.12.1 visibleByFilter): the list shows what it lets through
+        let names: Vec<String> = layers.iter().map(|(n, _)| n.clone()).collect();
+        let shown = layerfilters_ui::visible(self, &names);
+        layers.retain(|(n, _)| shown.iter().any(|s| s == n));
         // cadcraft.js renderLayers: by name, numbers in number order
         layers.sort_by(|a, b| natural_cmp(&a.0, &b.0));
         let editing = self.editor.is_some();
@@ -3748,6 +3950,7 @@ impl UiApp {
         let ppp = f64::from(ui.ctx().pixels_per_point());
         let (w, h) = (f64::from(rect.width()) * ppp, f64::from(rect.height()) * ppp);
         self.canvas_px = (w, h);
+        self.last_canvas = Some((f64::from(rect.left()), f64::from(rect.top()), f64::from(rect.width()), f64::from(rect.height())));
         let Some(doc) = &self.doc else {
             let t = self.tokens;
             ui.painter().rect_filled(rect, 0.0, t.canvas_bg);
@@ -3997,7 +4200,28 @@ impl UiApp {
         {
             // a click elsewhere clears the selected constraint (and picks as usual)
             self.par.selected = None;
-            ed.click(world(p), pxu);
+            let w = world(p);
+            let mut cycle_shown = false;
+            if self.cadset.cycle_list && !shift && !ed.eng.busy() {
+                let ids = ed.pick_all(w, pxu);
+                if ids.len() > 1 {
+                    let doc = ed.eng.doc();
+                    let rows: Vec<cycle::Row> = ids
+                        .iter()
+                        .map(|id| {
+                            let e = doc.get(*id);
+                            let ty = e.map_or("", cc_cad::Entity::typ);
+                            let layer = e.and_then(|e| e.layer.clone()).unwrap_or_default();
+                            cycle::Row { id: *id, label: if layer.is_empty() { ty.to_string() } else { format!("{ty} ({layer})") } }
+                        })
+                        .collect();
+                    self.cycle.show(rows, (p.x + 12.0, p.y + 12.0));
+                    cycle_shown = true;
+                }
+            }
+            if !cycle_shown {
+                ed.click(w, pxu);
+            }
         }
         if resp.clicked_by(egui::PointerButton::Secondary) {
             // right click = Enter, as in AutoCAD
@@ -4047,6 +4271,13 @@ impl UiApp {
                     painter.rect_filled(egui::Rect::from_center_size(c, egui::vec2(7.0, 7.0)), 0.0, t.accent);
                 }
             }
+        }
+        // selection cycling: the row under the pointer (or the keyboard) on the drawing
+        if full
+            && let Some(id) = self.cycle.hover
+            && let Some(e) = doc.get(id)
+        {
+            draw(&[e], egui::Stroke::new(2.0, t.accent));
         }
         {
             let hs = ed.hs.borrow();
@@ -4136,6 +4367,7 @@ impl UiApp {
     fn command_line(&mut self, ui: &mut egui::Ui) {
         let t = self.tokens;
         let ctx = ui.ctx().clone();
+        let enter_to_cmd = std::mem::take(&mut self.enter_to_cmd);
         let Some(ed) = self.editor.as_mut() else { return };
         // read Enter before the text field consumes it
         let enter = ctx.input(|i| i.key_pressed(egui::Key::Enter));
@@ -4188,7 +4420,7 @@ impl UiApp {
                         .desired_width(f32::INFINITY)
                         .frame(egui::Frame::NONE);
                     let r = ui.add(te).labelled_by(lab.id);
-                    if enter && r.has_focus() {
+                    if enter && (r.has_focus() || enter_to_cmd) {
                         submit = true;
                     }
                 });
@@ -4209,6 +4441,13 @@ impl UiApp {
             ed.type_line(cmd);
         }
         let elsewhere0 = ctx.memory(|m| m.focused()).is_some_and(|f| Some(f) != cmd_id);
+        // last frame's keyboard owner, for typing anywhere (typing.rs)
+        let focused = ctx.memory(|m| m.focused());
+        let wants_keys = ctx.egui_wants_keyboard_input();
+        self.typing = typing::FocusState {
+            command_line: focused.is_some() && focused == cmd_id,
+            other_field: focused.is_some() && focused != cmd_id && wants_keys,
+        };
         // the style's keys wait while another field or a dialog has the keyboard (app-input-ui.js inField / dialog[open])
         self.ribbon.keys_blocked =
             elsewhere0 || self.settings.open || self.plot.open || self.caddlg.qs.is_some() || self.caddlg.find.is_some();
@@ -4221,9 +4460,11 @@ impl UiApp {
         if ctx.input(|i| i.key_pressed(egui::Key::F7)) {
             self.run_ui("edit.grid", &Params::default());
         }
+        let esc_anywhere = std::mem::take(&mut self.esc_anywhere);
+        let cancel_anywhere = esc_anywhere;
         let (esc, del, undo, redo, f3, f8) = ctx.input(|i| {
             (
-                i.key_pressed(egui::Key::Escape),
+                i.key_pressed(egui::Key::Escape) || esc_anywhere,
                 i.key_pressed(egui::Key::Delete),
                 i.modifiers.command && i.key_pressed(egui::Key::Z),
                 i.modifiers.command && i.key_pressed(egui::Key::Y),
@@ -4252,7 +4493,7 @@ impl UiApp {
                 del = false;
             }
         }
-        if esc && !elsewhere {
+        if esc && (!elsewhere || cancel_anywhere) {
             ed.escape();
             ed.line.clear();
         }
@@ -4561,6 +4802,8 @@ mod tests {
     fn one_enter_per_frame() {
         let mut app = UiApp::default();
         app.run("file.new", &Params::default()).unwrap();
+        // the command line owns the keyboard: its text field keeps the typed text, as before typing anywhere
+        app.typing = typing::FocusState { command_line: true, other_field: false };
         let text = |s: &str| egui::Event::Text(s.into());
         let enter =
             egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
@@ -4574,6 +4817,30 @@ mod tests {
         let mut raw = egui::RawInput::default();
         app.raw_input_hook(&mut raw);
         assert_eq!(raw.events, vec![text("5"), text("6")]);
+    }
+
+    #[test]
+    fn typing_anywhere_reaches_the_command_line() {
+        let mut app = UiApp::default();
+        app.run("file.new", &Params::default()).unwrap();
+        // nothing has the keyboard (the pointer is on the drawing): a typed word goes into the line
+        app.typing = typing::FocusState::default();
+        let mut raw = egui::RawInput { events: vec![egui::Event::Text("LINE".into())], ..Default::default() };
+        app.raw_input_hook(&mut raw);
+        assert!(raw.events.is_empty(), "the typing is the line's, not a field's");
+        assert_eq!(app.editor.as_ref().map(|e| e.line.as_str()), Some("LINE"));
+        // Enter with the page focused submits the line
+        let enter =
+            egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let mut raw = egui::RawInput { events: vec![enter], ..Default::default() };
+        app.raw_input_hook(&mut raw);
+        assert!(app.enter_to_cmd);
+        // a dialog blocks it
+        app.settings.open = true;
+        let mut raw = egui::RawInput { events: vec![egui::Event::Text("X".into())], ..Default::default() };
+        app.raw_input_hook(&mut raw);
+        assert!(raw.events.is_empty(), "a dialog with no field focused takes the key");
+        assert_eq!(app.editor.as_ref().map(|e| e.line.as_str()), Some("LINE"));
     }
 
     #[test]
@@ -4605,7 +4872,8 @@ mod tests {
             app.run("file.save", &Params { name: Some((*f).to_string()), ..Default::default() }).unwrap();
         }
         assert!(!app.editor.as_ref().unwrap().eng.doc().dirty(), "saved");
-        assert_eq!(app.save_format, "dxf12");
+        // the format of the last save in SAVE_FORMATS (S5 added the DXF 2018 pair after this assertion was written)
+        assert_eq!(app.save_format, *cc_io_cad::SAVE_FORMATS.last().unwrap_or(&"dxf12"));
         let saved = saved.lock().unwrap();
         assert_eq!(saved.len(), cc_io_cad::SAVE_FORMATS.len());
         for (name, bytes) in saved.iter() {

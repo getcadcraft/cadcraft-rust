@@ -15,10 +15,16 @@ layer = 3
 [lints]
 workspace = true
 
+# The CPU half (View2D, build_geometry) is what a SerenityOS build needs; the wgpu renderers are host-only until
+# a LibGfx backend exists. `gpu` is enabled by the host UI (cc-ui-egui) and by the host tests.
+[features]
+default = []
+gpu = ["dep:wgpu"]
+
 [dependencies]
 cc-geom.workspace = true
 cc-drawing.workspace = true
-wgpu = { version = "30", default-features = false, features = ["wgsl", "webgpu", "dx12", "metal", "vulkan", "gles", "std"] }
+wgpu = { version = "30", default-features = false, features = ["wgsl", "webgpu", "dx12", "metal", "vulkan", "gles", "std"], optional = true }
 lyon_tessellation = "1"
 
 [dev-dependencies]

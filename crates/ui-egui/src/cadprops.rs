@@ -1820,17 +1820,15 @@ fn quick(app: &mut UiApp, ctx: &egui::Context, asks: &mut Asks) {
     let at = match &app.cadprops.quick_at {
         Some((s, p)) if *s == sel => *p,
         _ => {
-            // props.js placeQuick: right of and below the pointer, else to its left / kept above the bottom edge
+            // props.js placeQuick: right of and below the pointer; app-popfit.js moves it back inside the window when it
+            // would cross the right or bottom edge (popfit::place)
             let r = ctx.content_rect();
             let c = ctx.pointer_latest_pos().unwrap_or_else(|| r.center());
             let (w, h) = (256.0, 200.0);
-            let mut p = c + egui::vec2(24.0, 24.0);
-            if p.x + w > r.max.x - 8.0 {
-                p.x = (c.x - 24.0 - w).max(r.min.x + 8.0);
-            }
-            if p.y + h > r.max.y - 8.0 {
-                p.y = (r.max.y - 8.0 - h).max(r.min.y + 8.0);
-            }
+            let anchor = crate::popfit::Rect::new(c.x + 24.0, c.y + 24.0, 0.0, 0.0);
+            let screen = crate::popfit::Rect::new(r.min.x, r.min.y, r.width(), r.height());
+            let (x, y) = crate::popfit::place(anchor, (w, h), screen);
+            let p = egui::pos2(x, y);
             app.cadprops.quick_at = Some((sel.clone(), p));
             p
         }

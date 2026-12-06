@@ -3,7 +3,6 @@
 //! area with a cut-out, then copy + paste in place, a corner drag, a typical group of every mark, 100 notes, Find
 //! changes, Move takeoff here, the marked PDF, the 3D scene + GLB, delete every mark. Best of `runs`, ms, as JSON.
 
-use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use serde_json::{Value, json};
@@ -95,7 +94,7 @@ pub fn bench(a: (&str, &[u8]), b: (&str, &[u8]), runs: usize) -> Result<String, 
         }),
         ("move_takeoff", |v, ka, kb| {
             let ids = all(v, ka);
-            let flagged: HashSet<String> = ["b1", "r2"].iter().map(|s| (*s).to_string()).collect();
+            let flagged: std::collections::HashSet<String> = ["b1", "r2"].iter().map(|s| (*s).to_string()).collect();
             let sc = v.takeoff.tk.scale_of(ka).cloned();
             let mv = |pts: &[Value]| -> Vec<Value> {
                 let num = |p: &Value, k: &str| p.get(k).and_then(Value::as_f64).unwrap_or(0.0);

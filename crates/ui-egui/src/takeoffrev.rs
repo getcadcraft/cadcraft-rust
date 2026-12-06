@@ -5,8 +5,6 @@
 //! 0.5 draws them by pdf.js, so the pixel counts in the status line differ from 0.5's; the marks found are the same on
 //! the test sheets (tkopsdiff `revs`).
 
-use std::collections::HashSet;
-
 use cc_takeoff::geom::{self as G, M6, P};
 use cc_takeoff::i18n::{F, t, tf, tn};
 use cc_takeoff::overlay::{self as O, IDENTITY};
@@ -131,7 +129,7 @@ impl TakeoffMode {
             let ps: Vec<P> = pts.iter().map(|p| P::arc(num(p, "x"), num(p, "y"), num(p, "b"))).collect();
             O::move_pts(&ps, &a).iter().map(crate::takeofftools::pt_json).collect()
         };
-        let flagged: HashSet<String> = chg.flagged.iter().cloned().collect();
+        let flagged: std::collections::HashSet<String> = chg.flagged.iter().cloned().collect();
         match self.tk.carry_marks(&ids, &c.sheet, &mv, &flagged, as_is.as_ref(), None) {
             Ok(n) => {
                 self.set_sel(None);

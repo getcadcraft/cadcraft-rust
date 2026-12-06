@@ -7,7 +7,6 @@
 use cc_part::{asm as A, bom as BOM, js, jv, vec as V};
 use egui::RichText;
 use serde_json::Value;
-use std::collections::HashMap;
 
 use crate::partpanel::{Cmd, cmd};
 use crate::partview::{PartView, tr, trv};
@@ -309,7 +308,7 @@ impl PartView {
             }
             "ifc" => {
                 let file = format!("{name}.ifc");
-                let builds: HashMap<String, cc_part::ifc_export::BuiltPart> = st
+                let builds: std::collections::HashMap<String, cc_part::ifc_export::BuiltPart> = st
                     .builds
                     .iter()
                     .filter_map(|(k, b)| {
