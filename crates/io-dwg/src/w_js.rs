@@ -2,6 +2,7 @@
 //! model objects): `Number.isFinite`, `x | 0`, `+x`, `String(x)`, truthiness, `??`, `hexKey`, `Object.entries`
 //! order, `String.prototype.trim`, `parseInt(s, 16)` — so a ported line reads like the JS one and behaves the same.
 
+#[allow(unused_imports)]
 use crate::util::{to_i32, u64_to_f64};
 use crate::value::{Obj, V};
 
@@ -442,6 +443,7 @@ pub fn units(s: &str) -> Vec<u16> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn js_semantics() {

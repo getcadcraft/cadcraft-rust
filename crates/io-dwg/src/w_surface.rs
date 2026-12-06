@@ -5,6 +5,7 @@
 //! to R2000–R2010 as a plain SURFACE with isolines 6/6, no revision GUID and an ACAD_XREC_ROUNDTRIP extension
 //! dictionary entry; saved up again it becomes a NURBSURFACE with a new GUID.
 
+#[allow(unused_imports)]
 use std::collections::{HashMap, HashSet};
 
 use crate::obj;
@@ -94,7 +95,7 @@ fn is_surface(t: &str) -> bool {
 fn default_of(name: &str) -> Option<V> {
     Some(match name {
         "scaleFactor" => V::Num(1.0),
-        "startDraftAngle" => V::Num(std::f64::consts::PI / 2.0),
+        "startDraftAngle" => V::Num(core::f64::consts::PI / 2.0),
         "noTwist" | "alignDirection" | "simpleSurfaces" => V::Bool(true),
         _ => return None,
     })

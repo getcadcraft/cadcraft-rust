@@ -2,6 +2,7 @@
 //! from 20.4.72 GROUP to XRECORD). ACAD_TABLE and FIELDLIST live in table_read.rs; MULTILEADER and MLEADERSTYLE in
 //! dec_mleader.rs. Field names are the JS record's (`rec.<name>` → `rec.f`, `rec._h.<name>` → `rec.h`).
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res, err};
 use crate::messages::msg;
 use crate::objects::{Ctx, Decoder, Record, fits, hrefs, rest_handles};
@@ -901,6 +902,7 @@ pub fn group_type(c: i32) -> Option<GroupType> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

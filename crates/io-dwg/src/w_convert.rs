@@ -1,6 +1,7 @@
 //! write.js convert(e, owner): one model entity → records (the first is the entity; sub-objects follow), a skip
 //! reason, or "invalid" (empty / not drawable).
 
+#[allow(unused_imports)]
 use crate::obj;
 use crate::util::usize_to_f64;
 use crate::value::{Obj, V, p3};
@@ -258,7 +259,7 @@ impl W<'_> {
                 let mut maj = e.get("majorAxis").cloned().unwrap_or(V::Null);
                 let mut ratio = e.get("ratio").cloned().unwrap_or(V::Null);
                 let mut s = e.get("startParam").cloned().unwrap_or(V::Num(0.0));
-                let mut en = e.get("endParam").cloned().unwrap_or(V::Num(2.0 * std::f64::consts::PI));
+                let mut en = e.get("endParam").cloned().unwrap_or(V::Num(2.0 * core::f64::consts::PI));
                 let rn = to_number(Some(&ratio));
                 if rn > 1.0 {
                     let mx = to_number(field(Some(&maj), "x"));
@@ -266,8 +267,8 @@ impl W<'_> {
                     let mz = num(field(Some(&maj), "z"), 0.0);
                     maj = p3(-my * rn, mx * rn, mz * rn);
                     ratio = V::Num(1.0 / rn);
-                    s = V::Num(to_number(Some(&s)) - std::f64::consts::PI / 2.0);
-                    en = V::Num(to_number(Some(&en)) - std::f64::consts::PI / 2.0);
+                    s = V::Num(to_number(Some(&s)) - core::f64::consts::PI / 2.0);
+                    en = V::Num(to_number(Some(&en)) - core::f64::consts::PI / 2.0);
                 }
                 let mut r = self.common(e, "ELLIPSE", owner);
                 r.o.set("center", p3w(e.get("center")));

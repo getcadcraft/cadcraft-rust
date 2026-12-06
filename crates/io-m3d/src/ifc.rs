@@ -2,6 +2,7 @@
 //! component (+ "Loose geometry"), placed in its storey (the model's storeys, or one at 0); closed solids as faceted
 //! breps, the rest as shell-based surface models. GlobalIds are deterministic (a hash of the model name and a key).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::js;
 use cc_m3d::solids::solid_info;
@@ -324,6 +325,7 @@ pub fn export_ifc(model: &Model, name: &str, date_iso: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn strings() {

@@ -8,7 +8,7 @@
 //! `BL` → i32, `RL` → u32, `BLL`/`RLL`/`H` → f64 (JS numbers), doubles f64.
 
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)] // each cast is masked
-
+#[allow(unused_imports)]
 use crate::messages::msg;
 use crate::value::{Obj, V, p2, p3};
 
@@ -16,12 +16,12 @@ use crate::value::{Obj, V, p2, p3};
 #[derive(Debug, Clone, PartialEq)]
 pub struct DwgError(pub String);
 
-impl std::fmt::Display for DwgError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for DwgError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }
-impl std::error::Error for DwgError {}
+impl core::error::Error for DwgError {}
 
 pub type Res<T> = Result<T, DwgError>;
 
@@ -658,6 +658,7 @@ pub fn read_ms(b: &[u8], mut pos: usize) -> (f64, usize) {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn bit_codes() {

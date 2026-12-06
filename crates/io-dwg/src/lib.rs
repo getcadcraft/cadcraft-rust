@@ -17,9 +17,11 @@
 )]
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 
+#[allow(unused_imports)]
 pub mod acds;
 pub mod acis;
 pub mod bits;
+pub(crate) mod clock;
 pub mod compile;
 pub mod container;
 pub mod crc;
@@ -64,3 +66,15 @@ pub mod w_write;
 pub use read::{ReadOpts, read_dwg};
 pub use value::{Obj, V};
 pub use w_write::{GuidMode, WriteOpts, write_dwg, write_dwg_opts};
+
+/// A phase-timing line (CCDWG_PHASES).
+pub(crate) fn phase_line(args: core::fmt::Arguments<'_>) {
+    std::eprintln!("{args}");
+}
+
+/// What this crate's exported macros need at the call site. A `macro_rules!` body resolves `::alloc` in the
+/// *caller's* crate, which a `std` crate does not link; re-exporting here keeps `obj!` usable from both.
+#[doc(hidden)]
+pub mod __macro_rt {
+    pub use std::borrow::Cow;
+}

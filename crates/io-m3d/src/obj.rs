@@ -4,6 +4,7 @@
 //! per placed definition; edges without faces as `l`. With `mtl` it names that materials file and switches material
 //! per colour (`usemtl`).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::def::{edge_faces, face_tris, key};
 use cc_m3d::edges::smooth_normals;

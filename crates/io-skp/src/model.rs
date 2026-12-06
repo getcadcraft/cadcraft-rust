@@ -2,7 +2,7 @@
 //!
 //! `Option` fields are `null` in the JS when they are `None`, except where a comment says the key is absent
 //! (`undefined`, dropped by JSON) instead.
-
+#[allow(unused_imports)]
 /// 3D point (inches).
 pub type P3 = [f64; 3];
 

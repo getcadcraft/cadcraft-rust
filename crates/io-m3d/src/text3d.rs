@@ -9,6 +9,7 @@
 //!   text_def(model, text, height, depth, weight, name) → a new component definition's id: faces facing +z (flat) or
 //!        a closed solid from z = 0 to depth. Call it inside `Model::change`.
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::edges::merge_coplanar;
 use cc_m3d::meshin::{PolyIn, mesh_def_in};
@@ -29,7 +30,7 @@ pub fn text_outlines(text: &str, height: f64, weight: f64) -> Res<CrossSection> 
     let disc = |c: [f64; 2]| -> Vec<[f64; 2]> {
         (0..12u32)
             .map(|i| {
-                let a = (f64::from(i) * std::f64::consts::PI) / 6.0;
+                let a = (f64::from(i) * core::f64::consts::PI) / 6.0;
                 [c[0] + r * cos(a), c[1] + r * sin(a)]
             })
             .collect()

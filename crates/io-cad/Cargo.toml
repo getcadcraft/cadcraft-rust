@@ -30,6 +30,8 @@ serde_json.workspace = true
 miniz_oxide = "0.8"
 # the plot PDF's zlib streams are deflated with zlib-rs (2–3× miniz_oxide at level 6; PUBLISH of many sheets, M4.21)
 zlib-rs = { version = "0.6.8", default-features = false, features = ["rust-allocator"] }
+# DBF text: the .cpg label or LDID byte names a WHATWG encoding (the TextDecoder the reference uses)
+encoding_rs = "0.8"
 # pictures in drawings (IMAGE, M4.19): PNG and JPEG only, decoded with image::Limits (raster.rs)
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 

@@ -7,6 +7,7 @@
 //! a double that is not exactly a tie lies at least about 10^-27 (relative) from it, far inside 25 digits past the
 //! last kept one (checked against `js::to_fixed` / `js::to_precision` in the tests below).
 
+#[allow(unused_imports)]
 use cc_m3d::js;
 
 /// Add one to a run of ASCII digits (true = it carried out of the first digit).
@@ -27,7 +28,7 @@ const EXTRA: usize = 25;
 /// The shortest round-trip digits of a finite ax ≥ 0 (Rust's `{:e}`: shortest, and the closest of the shortest) and
 /// the decimal exponent of the first digit.
 fn shortest(ax: f64) -> (Vec<u8>, i64) {
-    use std::fmt::Write;
+    use core::fmt::Write;
     let mut s = Buf::default();
     let _ = write!(s, "{ax:e}");
     let t = s.as_str();
@@ -43,13 +44,13 @@ struct Buf {
 }
 impl Buf {
     fn as_str(&self) -> &str {
-        self.b.get(..self.n).and_then(|b| std::str::from_utf8(b).ok()).unwrap_or("")
+        self.b.get(..self.n).and_then(|b| core::str::from_utf8(b).ok()).unwrap_or("")
     }
 }
-impl std::fmt::Write for Buf {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        let end = self.n.checked_add(s.len()).ok_or(std::fmt::Error)?;
-        self.b.get_mut(self.n..end).ok_or(std::fmt::Error)?.copy_from_slice(s.as_bytes());
+impl core::fmt::Write for Buf {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let end = self.n.checked_add(s.len()).ok_or(core::fmt::Error)?;
+        self.b.get_mut(self.n..end).ok_or(core::fmt::Error)?.copy_from_slice(s.as_bytes());
         self.n = end;
         Ok(())
     }
@@ -490,6 +491,7 @@ pub fn floor_i64(x: f64) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

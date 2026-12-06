@@ -1746,6 +1746,37 @@ fn split_screen(list: Ov) -> V {
     crate::vports::vports_from(&recs).map_or(V::Null, V::Obj)
 }
 
+/// The `*Active` records as `viewStateFromRecords` takes them: the first record's centre and height, and the SHEETVIEW
+/// strings of its CADCRAFT extended data.
+fn dwg_view_state(list: Ov) -> Option<crate::viewstate::ViewState> {
+    let mut recs: Vec<V> = Vec::new();
+    for v in jsv::arr(list) {
+        if !v.truthy() || !jsv::str_or_empty(jsv::get(Some(v), "name")).eq_ignore_ascii_case("*active") {
+            continue;
+        }
+        let g = |k: &str| jsv::get(Some(v), k);
+        let cx =
+            jsv::get(g("viewCenter"), "x").filter(|x| !matches!(x, V::Null)).or(jsv::get(g("center"), "x")).cloned().unwrap_or(V::Null);
+        let cy =
+            jsv::get(g("viewCenter"), "y").filter(|x| !matches!(x, V::Null)).or(jsv::get(g("center"), "y")).cloned().unwrap_or(V::Null);
+        let strings: Vec<V> = xdata_of(g("xdata"), "CADCRAFT")
+            .iter()
+            .map(|it| jsv::to_str(props::cv(it).1))
+            .filter(|s| s.starts_with("SHEETVIEW:"))
+            .map(V::Str)
+            .collect();
+        let mut o = Obj::new();
+        o.set("cx", cx);
+        o.set("cy", cy);
+        o.set("h", g("viewHeight").cloned().unwrap_or(V::Null));
+        if !strings.is_empty() {
+            o.set("sheetStrings", V::Arr(strings));
+        }
+        recs.push(V::Obj(o));
+    }
+    crate::viewstate::from_records(&recs)
+}
+
 /// `ucsFrom(H, table, vports)` (DR.8).
 fn ucs_from(h: Ov, table: Ov, vports: Ov, out: &mut Obj) {
     let ucs_of = |o: Ov, x: Ov| -> Option<(f64, f64, f64)> {
@@ -2008,6 +2039,8 @@ pub fn import_dwg_v(db: &Obj, version_tag: &str, cat: &Catalog) -> R<Obj> {
     // image_defs lookup takes the last of equal handles (a Map), see picture()
     let records = jsv::arr(tget("blockRecords"));
     let mut parametric: Option<String> = None;
+    // 0.12.1's own records (layer states, layer filters, page setups): block name → its checked payload
+    let mut meta_blocks: Vec<(&'static str, serde_json::Value)> = Vec::new();
     for b in block_list {
         let Some(bo) = jsv::obj(Some(b)) else { continue };
         let name = jsv::to_str(bo.get("name"));
@@ -2016,6 +2049,15 @@ pub fn import_dwg_v(db: &Obj, version_tag: &str, cat: &Catalog) -> R<Obj> {
             continue;
         }
         let ents = jsv::arr(bo.get("entities"));
+        if let Some((_, key, prefix)) = crate::layerstates_file::meta_block(bo.get("name")) {
+            let raw: Vec<V> = ents.to_vec();
+            if let Some(t) = crate::layerstates_file::text_raw_of(&raw, prefix)
+                && let Ok(v) = serde_json::from_str::<serde_json::Value>(&t)
+            {
+                meta_blocks.push((key, v));
+            }
+            continue;
+        }
         if small::is_param_block(bo.get("name")) {
             let mut conv = Vec::new();
             for e in ents {
@@ -2283,7 +2325,27 @@ pub fn import_dwg_v(db: &Obj, version_tag: &str, cat: &Catalog) -> R<Obj> {
         imp.inc("layouts", jsv::us2f(layouts.len()));
     }
 
+    // a drawing's own registered applications (the APPID table), as the DXF reader keeps them
+    let mut regapps: Vec<String> = Vec::new();
+
+    for a in jsv::arr(tget("appids")) {
+        if let Some(name) = jsv::get(Some(a), "name").and_then(|v| match v {
+            V::Str(s) => Some(s.to_uppercase()),
+            _ => None,
+        }) && !name.is_empty()
+            && name != "ACAD"
+            && name != "CADCRAFT"
+            && !regapps.contains(&name)
+        {
+            regapps.push(name);
+        }
+    }
     let mut meta = Obj::new();
+    if !regapps.is_empty() {
+        let mut regapps = regapps;
+        regapps.sort();
+        meta.set("regapps", V::Arr(regapps.into_iter().map(V::Str).collect()));
+    }
     meta.set("version", version_tag);
     meta.set("release", release_of(version_tag));
     meta.set("units", units_name(insunits));
@@ -2298,6 +2360,13 @@ pub fn import_dwg_v(db: &Obj, version_tag: &str, cat: &Catalog) -> R<Obj> {
         meta.set_opt("ltscale", lts.cloned());
     }
     length_format(hv, &mut meta);
+    // 0.12.1's own records read above, kept where the drawing's meta lives (each checked for its record)
+    for (key, v) in meta_blocks {
+        crate::layerstates_file::apply_value(&mut meta, key, &v);
+    }
+    if let Some(vs) = dwg_view_state(tget("vports")) {
+        meta.set("viewState", jsv::from_json(&crate::viewstate::to_value(&vs)));
+    }
 
     let mut drawing = Obj::new();
     drawing.set("entities", V::Arr(entities));

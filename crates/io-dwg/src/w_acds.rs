@@ -4,6 +4,7 @@
 //! entity's handle and its SAB stream. Spec gap (see acds.js): records over 0x40000 bytes go to blob01 pages of
 //! 0xFFFB0 bytes, the last page taking the rest.
 
+#[allow(unused_imports)]
 const SIG: u32 = 0x6472_616A; // "jard"
 const SEG_SIG: u16 = 0xD5AC;
 const BLOB_REF: u32 = 0xBB10_6BB1;
@@ -186,7 +187,7 @@ pub fn write_acds(records: &[(f64, Vec<u8>)]) -> Option<Vec<u8>> {
         return None;
     }
     let mut recs: Vec<&(f64, Vec<u8>)> = records.iter().collect();
-    recs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    recs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal));
     let mut segs: Vec<(usize, Vec<u8>)> = Vec::new();
     let mut next_index = 2usize;
     // blob pages first
@@ -355,6 +356,7 @@ pub fn write_acds(records: &[(f64, Vec<u8>)]) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn round_trips_through_the_reader() {

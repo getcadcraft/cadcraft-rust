@@ -4,7 +4,7 @@
 //! (length: u8; 0xFF → u16 follows; 0xFFFF → u32 follows): record 1 "SketchUp Model", record 2 the version in braces
 //! ("{25.0.575}"). Then SketchUp 2021+ (VFF) writes "VFF" and a ZIP archive; older files a 16-byte id and the MFC
 //! object stream.
-
+#[allow(unused_imports)]
 use crate::model::{Container, Counts, Skp};
 use crate::util::{LIMITS, Limits, Res, SkpError, damaged, err, round_pos};
 use crate::{legacy, vff};
@@ -168,6 +168,7 @@ pub struct Body {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     #[test]

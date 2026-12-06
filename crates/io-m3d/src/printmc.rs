@@ -2,6 +2,7 @@
 //! is on screen (hidden faces, hidden placements and placements on hidden tags left out); with placements or faces
 //! selected in the open group `path`, only they print. Metres → millimetres, Z up; colours as the view shows them.
 
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use cc_m3d::def::{Def, face_tris};

@@ -37,7 +37,7 @@
 //! Speed (native): the definitions' entity lists are read in parallel (rayon) and merged in file order, with the
 //! vertex cap, the first error and the notes applied exactly as the JS's sequential walk applies them; texture images
 //! are unpacked in parallel after their size budget has been checked in file order.
-
+#[allow(unused_imports)]
 use crate::messages::msg;
 use crate::model::{Def, Edge, Face, Image, Inst, Layer, Material, P3, Texture};
 use crate::read::{Body, Header};
@@ -913,11 +913,11 @@ fn is_thumbnail_name(n: &str) -> bool {
 
 /// `a` and `b` side by side (rayon natively; one after the other on the web).
 fn join<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + Send) -> (A, B) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         rayon::join(a, b)
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
     {
         (a(), b())
     }
@@ -927,7 +927,7 @@ fn join<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + 
 /// which the caller applies in file order.
 fn read_xmls(zip: &crate::zip::Zip<'_>, names: &[(String, String)]) -> Vec<Res<Option<MatXml>>> {
     let one = |(n, _): &(String, String)| zip.read_unbudgeted(n, 0).map(|raw| read_material_xml(&utf8_lossy(&raw)));
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if names.len() > 8 {
@@ -939,7 +939,7 @@ fn read_xmls(zip: &crate::zip::Zip<'_>, names: &[(String, String)]) -> Vec<Res<O
 
 fn unpack_all(zip: &crate::zip::Zip<'_>, jobs: &[(usize, String, f64, f64)], starts: &[u64]) -> Vec<Res<Vec<u8>>> {
     let one = |(j, s): (&(usize, String, f64, f64), &u64)| zip.read_unbudgeted(&j.1, *s).map(std::borrow::Cow::into_owned);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if jobs.len() > 1 {
@@ -982,7 +982,7 @@ struct DefHead {
 }
 
 fn def_heads(tlv: &Tlv<'_>, recs: &[(usize, usize)]) -> Vec<Res<DefHead>> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if recs.len() > 256 {
@@ -1341,13 +1341,13 @@ struct EntResult {
 
 fn read_lists(ctx: &Ctx<'_>, jobs: &[(usize, usize)], limits: &Limits) -> Vec<Option<EntResult>> {
     let one = |&(s, e): &(usize, usize)| Some(read_entities(ctx, s, e, limits));
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if jobs.len() > 1 {
             // Largest lists first, so one big list does not start last.
             let mut order: Vec<usize> = (0..jobs.len()).collect();
-            order.sort_by_key(|&i| std::cmp::Reverse(jobs.get(i).map_or(0, |j| j.1.saturating_sub(j.0))));
+            order.sort_by_key(|&i| core::cmp::Reverse(jobs.get(i).map_or(0, |j| j.1.saturating_sub(j.0))));
             let mut done: Vec<(usize, Option<EntResult>)> =
                 order.par_iter().with_max_len(1).map(|&i| (i, jobs.get(i).and_then(one))).collect();
             done.sort_by_key(|x| x.0);
@@ -1443,7 +1443,7 @@ struct EdgeEnds {
 
 fn edge_ends(edges: &[(u64, RawEdge)], verts: &FxMap<u64, P3>) -> Vec<EdgeEnds> {
     let one = |(_, ed): &(u64, RawEdge)| EdgeEnds { a: ed.a, b: ed.b, pa: verts.get(&ed.a).copied(), pb: verts.get(&ed.b).copied() };
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if edges.len() > 16_384 {
@@ -1475,7 +1475,7 @@ struct Assembled {
 const FACE_CHUNK: usize = 2048;
 
 fn assemble_all(asm: &Assembly<'_>, raw: Vec<RawFace>) -> Vec<Assembled> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if raw.len() > FACE_CHUNK {
@@ -1644,7 +1644,7 @@ fn children_parsed<T: Send, S: Default + Send>(
             }
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if z.saturating_sub(a) > PAR_RECORD && kids.len() > 64 {
@@ -1996,6 +1996,7 @@ fn read_entities_inner(ctx: &Ctx<'_>, s: usize, e: usize, limits: &Limits, notes
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     #[test]

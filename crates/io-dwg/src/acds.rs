@@ -7,6 +7,7 @@
 //! Positions are kept as f64 like the JS numbers; every read is bounds-checked and fails with the text V8 gives
 //! (`readAcds` turns any failure into an "only in part" note, as the JS catch does).
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::messages::msg;
@@ -229,6 +230,7 @@ fn read_blob(d: &Dv, p: f64, segs: &[SegEntry]) -> R<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

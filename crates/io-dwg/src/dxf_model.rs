@@ -14,13 +14,14 @@
 //! Where the JS would throw a TypeError on a malformed file (a `null` leader, a hatch cut off mid-edge), this port
 //! carries on instead; such files are not readable by the JS at all.
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::read::js_string;
 use crate::util::to_i32;
 use crate::value::{Obj, V, p2, p3};
 
-const D2R: f64 = std::f64::consts::PI / 180.0;
+const D2R: f64 = core::f64::consts::PI / 180.0;
 /// Caps a loop count read from the file that does not consume groups (the JS would allocate without limit).
 const MAX_LOOP: usize = 1_000_000;
 
@@ -398,7 +399,7 @@ struct Reader<'t> {
     codes: Vec<f64>,
     vals: Vec<V>,
     pairs: Vec<(f64, V)>,
-    _text: std::marker::PhantomData<&'t str>,
+    _text: core::marker::PhantomData<&'t str>,
     i: usize,
     auto: u64,
     header: Obj,
@@ -796,7 +797,7 @@ impl Reader<'_> {
                 e.set("extrusion", ext);
                 e.set("ratio", nn(val(g, 40.0), 1.0));
                 e.set("startParam", or(val(g, 41.0), 0.0));
-                e.set("endParam", nn(val(g, 42.0), 2.0 * std::f64::consts::PI));
+                e.set("endParam", nn(val(g, 42.0), 2.0 * core::f64::consts::PI));
             }
             "LWPOLYLINE" => {
                 let mut vs: Vec<Obj> = Vec::new();
@@ -1702,7 +1703,7 @@ impl Reader<'_> {
                 link(e, &rec_by_name, &self.records);
             }
         }
-        let loose = std::mem::take(&mut self.loose);
+        let loose = core::mem::take(&mut self.loose);
         for (mut e, paper) in loose {
             let owner = e.str("owner").unwrap_or("").to_string();
             let bi = match (!owner.is_empty()).then(|| by_record.get(&owner).copied()).flatten() {
@@ -1830,7 +1831,7 @@ pub fn try_read_dxf_model(text: &str) -> Result<Obj, String> {
         codes,
         vals,
         pairs,
-        _text: std::marker::PhantomData,
+        _text: core::marker::PhantomData,
         i: 0,
         auto: 0,
         header: Obj::new(),
@@ -1866,7 +1867,7 @@ pub fn try_read_dxf_model(text: &str) -> Result<Obj, String> {
             "TABLES" => r.read_tables(),
             "BLOCKS" => r.read_blocks(),
             "ENTITIES" => {
-                let mut loose = std::mem::take(&mut r.loose);
+                let mut loose = core::mem::take(&mut r.loose);
                 r.read_entities(&mut loose, true, "ENDSEC");
                 r.loose = loose;
             }
@@ -1885,7 +1886,7 @@ pub fn try_read_dxf_model(text: &str) -> Result<Obj, String> {
     let mut counts = Obj::new();
     let mut unknown = Obj::new();
     let mut blocks = Vec::with_capacity(r.blocks.len());
-    for b in std::mem::take(&mut r.blocks) {
+    for b in core::mem::take(&mut r.blocks) {
         let lname = b.obj.str("name").unwrap_or("").to_ascii_lowercase();
         let sp = if lname == "*model_space" {
             Some("model")
@@ -1921,19 +1922,19 @@ pub fn try_read_dxf_model(text: &str) -> Result<Obj, String> {
     model.set("header", r.header.clone());
     model.set("classes", V::Arr(Vec::new()));
     let mut tables = Obj::with_capacity(9);
-    tables.set("layers", std::mem::take(&mut r.layers));
-    tables.set("linetypes", std::mem::take(&mut r.linetypes));
-    tables.set("styles", std::mem::take(&mut r.styles));
-    tables.set("dimstyles", std::mem::take(&mut r.dimstyles));
+    tables.set("layers", core::mem::take(&mut r.layers));
+    tables.set("linetypes", core::mem::take(&mut r.linetypes));
+    tables.set("styles", core::mem::take(&mut r.styles));
+    tables.set("dimstyles", core::mem::take(&mut r.dimstyles));
     tables.set("views", V::Arr(Vec::new()));
     tables.set("ucs", V::Arr(Vec::new()));
-    tables.set("vports", std::mem::take(&mut r.vports));
-    tables.set("appids", std::mem::take(&mut r.appids));
-    tables.set("blockRecords", std::mem::take(&mut r.records).into_iter().map(V::Obj).collect::<Vec<V>>());
+    tables.set("vports", core::mem::take(&mut r.vports));
+    tables.set("appids", core::mem::take(&mut r.appids));
+    tables.set("blockRecords", core::mem::take(&mut r.records).into_iter().map(V::Obj).collect::<Vec<V>>());
     model.set("tables", tables);
     model.set("blocks", blocks);
     model.set("layouts", layouts);
-    model.set("objects", std::mem::take(&mut r.objects).into_iter().map(V::Obj).collect::<Vec<V>>());
+    model.set("objects", core::mem::take(&mut r.objects).into_iter().map(V::Obj).collect::<Vec<V>>());
     let mut report = Obj::with_capacity(3);
     report.set("counts", counts);
     report.set("notes", V::Arr(Vec::new()));
@@ -1959,6 +1960,7 @@ pub fn read_dxf_model(text: &str) -> Obj {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

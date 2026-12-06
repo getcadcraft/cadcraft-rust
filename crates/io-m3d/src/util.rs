@@ -1,6 +1,7 @@
 //! Helpers io.js shares between its formats: names (`cleanName`), paint as exports group it (`xp`), the triangles of
 //! a definition (`defTris`) and of everything inside it (`flatTris`).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::def::{Def, face_normal, face_tris};
 use cc_m3d::edges::smooth_normals;
@@ -20,7 +21,7 @@ pub fn clean_name(s: &str) -> String {
 
 /// The material library's colours, as the page registers them (model.js `setMaterialColors`): ModelCraft's app sets
 /// this once (its library lives in the UI); the CLI and the tests leave it unset, as io.js runs under Node.
-static MATERIAL_COLORS: std::sync::OnceLock<fn(&str) -> Option<&'static str>> = std::sync::OnceLock::new();
+static MATERIAL_COLORS: cc_platform::once::Once<fn(&str) -> Option<&'static str>> = cc_platform::once::Once::new();
 
 /// `setMaterialColors(fn)`: library materials export, print and show as their colour (0.5 RC.7). The first call wins.
 pub fn set_material_colors(f: fn(&str) -> Option<&'static str>) {

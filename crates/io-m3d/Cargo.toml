@@ -16,9 +16,10 @@ layer = 3
 workspace = true
 
 [dependencies]
+cc-platform.workspace = true
 cc-lang.workspace = true
 cc-m3d.workspace = true
 cc-manifold.workspace = true
-serde_json.workspace = true
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }
 libm = "0.2.16"
 unicode-general-category = "1.1"

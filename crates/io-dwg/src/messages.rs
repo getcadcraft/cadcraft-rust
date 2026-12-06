@@ -1,6 +1,7 @@
 //! Every sentence cc-dwg says to a person (port of lib/dwg/messages.js; English source, keys `ccdwg.*`).
 //! `msg("ccdwg.read.section_failed", &[("name", ...), ("reason", ...)])`. A plural picks `one` when the fill `n` is 1.
 
+#[allow(unused_imports)]
 enum Text {
     One(&'static str),
     Plural(&'static str, &'static str),
@@ -163,6 +164,7 @@ pub fn msg(key: &str, fills: &[(&str, &str)]) -> String {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn fills_and_plurals() {

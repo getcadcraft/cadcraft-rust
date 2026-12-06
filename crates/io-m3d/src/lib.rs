@@ -34,6 +34,7 @@
 // ids and counts are JS numbers (f64) by design
 #![allow(clippy::cast_precision_loss)]
 
+#[allow(unused_imports)]
 pub mod cad;
 pub mod collada;
 pub mod gltf;

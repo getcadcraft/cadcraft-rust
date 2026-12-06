@@ -563,6 +563,8 @@ struct Reader<'p, 't> {
     layouts: Vec<V>,
     dim_style: Obj,
     meta: Obj,
+    /// the APPID table's names (registered applications), upper-cased
+    regapps: Vec<String>,
     report: Obj,
     /// the keys readDxf adds to `out` after the first ones (dimStyles, textStyles, linetypes, views, ucs, …)
     extra: Obj,
@@ -665,6 +667,16 @@ impl<'p, 't> Reader<'p, 't> {
             let (c0, v0) = self.at();
             let t = if c0 == 0.0 { js::trim(v0) } else { "" };
             match t {
+                "APPID" => {
+                    // registered application names (0.12.1 keeps them as a drawing record of their own)
+                    self.step();
+                    let g = self.group();
+                    if let Some(name) =
+                        val(g, 2.0).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("ACAD") && !n.eq_ignore_ascii_case("CADCRAFT"))
+                    {
+                        self.regapps.push(jsv::upper(name));
+                    }
+                }
                 "LAYER" => {
                     self.step();
                     let g = self.group();
@@ -808,11 +820,15 @@ impl<'p, 't> Reader<'p, 't> {
                     let g = self.group();
                     if val(g, 2.0).unwrap_or("").eq_ignore_ascii_case("*active") {
                         let x = xdata(g);
-                        let sheet = app_list(&x, "CADCRAFT")
-                            .unwrap_or(&[])
+                        let app = app_list(&x, "CADCRAFT").unwrap_or(&[]);
+                        let sheet =
+                            app.iter().map(|it| decode_text(&jsv::to_str(jsv::at(Some(it), 1)))).find(|s| s.starts_with("PANESHEET:"));
+                        let sheet_views: Vec<V> = app
                             .iter()
                             .map(|it| decode_text(&jsv::to_str(jsv::at(Some(it), 1))))
-                            .find(|s| s.starts_with("PANESHEET:"));
+                            .filter(|s| s.starts_with("SHEETVIEW:"))
+                            .map(V::Str)
+                            .collect();
                         let mut o = Obj::new();
                         o.set("x0", num0(g, 10.0));
                         o.set("y0", num0(g, 20.0));
@@ -824,6 +840,9 @@ impl<'p, 't> Reader<'p, 't> {
                         o.set("tw", rad(num0(g, 51.0)));
                         if let Some(s) = sheet {
                             o.set("sheet", crate::text::slice16(&s, 10, usize::MAX));
+                        }
+                        if !sheet_views.is_empty() {
+                            o.set("sheetStrings", V::Arr(sheet_views));
                         }
                         self.vports_raw.get_or_insert_with(Vec::new).push(V::Obj(o));
                     }
@@ -887,6 +906,12 @@ impl<'p, 't> Reader<'p, 't> {
             let nv = V::Str(name.clone());
             if small::is_param_block(Some(&nv)) {
                 self.extra.set("parametric", small::parametric_text(&ents));
+                continue;
+            }
+            if let Some((_, key, prefix)) = crate::layerstates_file::meta_block(Some(&nv)) {
+                if let Some(t) = crate::layerstates_file::text_of(&ents, prefix) {
+                    crate::layerstates_file::apply(&mut self.meta, key, &t);
+                }
                 continue;
             }
             if crate::model3d::is_m3d_block(Some(&nv)) {
@@ -2015,6 +2040,37 @@ fn has_extras(text: &str) -> bool {
     false
 }
 
+/// The DXF entity types `readDxf` makes something of (the JS `DXF_ENTITY` table): everything else an opened file holds
+/// is kept for Save (`dxf_keep::scan_keep`).
+pub fn handled_type(t: &str) -> bool {
+    matches!(
+        t,
+        "LINE"
+            | "POINT"
+            | "XLINE"
+            | "RAY"
+            | "3DFACE"
+            | "CIRCLE"
+            | "ARC"
+            | "LWPOLYLINE"
+            | "POLYLINE"
+            | "VERTEX"
+            | "SEQEND"
+            | "TEXT"
+            | "ATTRIB"
+            | "ATTDEF"
+            | "MTEXT"
+            | "ELLIPSE"
+            | "SPLINE"
+            | "SOLID"
+            | "TRACE"
+            | "HATCH"
+            | "INSERT"
+            | "DIMENSION"
+            | "VIEWPORT"
+    )
+}
+
 /// `readDxf(text)` → the doc.load input as JSON, or the error the JS throws.
 pub fn read_dxf(text: &str) -> Result<serde_json::Value, JsErr> {
     Ok(jsv::into_json(V::Obj(read_dxf_v(text, Catalog::current())?)))
@@ -2056,6 +2112,7 @@ pub fn read_dxf_v(text: &str, cat: &Catalog) -> R<Obj> {
         layouts: Vec::new(),
         dim_style,
         meta: cc_io_dwg::obj! { "units" => "", "version" => "" },
+        regapps: Vec::new(),
         report: new_report(),
         extra: Obj::new(),
         vports_raw: None,
@@ -2171,9 +2228,31 @@ pub fn read_dxf_v(text: &str, cat: &Catalog) -> R<Obj> {
         }
     }
     build_layouts(&mut r);
+    {
+        // ORS3.4: entities, objects, classes, records and variables CadCraft does not model, kept for Save as DXF
+        let lay: HashMap<String, String> = r
+            .layout_objs
+            .iter()
+            .filter_map(|l| r.block_records.get(&jsv::upper(&l.record)).map(|n| (jsv::upper(n), l.name.clone())))
+            .collect();
+        let first_layout = r.layouts.first().and_then(|l| jsv::obj(Some(l))).and_then(|o| jsv::s(o.get("name"))).map(str::to_string);
+        let handled = |t: &str| handled_type(t);
+        let layout_of_block =
+            |u: &str| -> Option<String> { lay.get(u).cloned().or_else(|| if u == "*PAPER_SPACE" { first_layout.clone() } else { None }) };
+        let keep = crate::dxf_keep::scan_keep(
+            r.pairs,
+            &crate::dxf_keep::ScanOpts { handled: &handled, skip_types: &EXTRA_TYPES, layout_of_block: &layout_of_block },
+        );
+        if let Some(k) = keep {
+            r.meta.set("dxfKeep", k.to_v());
+        }
+    }
     let mut out = Obj::new();
     let vports = r.vports_raw.take();
     if let Some(vr) = vports.as_ref() {
+        if let Some(vs) = crate::viewstate::from_records(vr) {
+            r.meta.set("viewState", jsv::from_json(&crate::viewstate::to_value(&vs)));
+        }
         let v = crate::vports::vports_from(vr);
         let tw = vr.first().and_then(|x| jsv::fin(jsv::get(Some(x), "tw")));
         match v {
@@ -2199,6 +2278,13 @@ pub fn read_dxf_v(text: &str, cat: &Catalog) -> R<Obj> {
     out.set("blocks", V::Arr(std::mem::take(&mut r.blocks)));
     out.set("layouts", V::Arr(std::mem::take(&mut r.layouts)));
     out.set("dimStyle", std::mem::take(&mut r.dim_style));
+    if !r.regapps.is_empty() {
+        // a drawing's own registered applications (0.12.1 keeps them; the names are what XDATA and files share)
+        r.regapps.sort();
+        r.regapps.dedup();
+        let list: Vec<V> = r.regapps.iter().map(|n| V::Str(n.clone())).collect();
+        r.meta.set("regapps", V::Arr(list));
+    }
     out.set("meta", std::mem::take(&mut r.meta));
     out.set("report", std::mem::take(&mut r.report));
     let extra = std::mem::take(&mut r.extra);

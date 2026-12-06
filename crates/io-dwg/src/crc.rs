@@ -3,6 +3,7 @@
 
 // CRC table builder, evaluated at compile time: i < 256 and k < 8, so the counters cannot overflow and an
 // out-of-range index would fail the build rather than panic at run time.
+#[allow(unused_imports)]
 #[allow(clippy::cast_possible_truncation, clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 const fn t16() -> [u16; 256] {
     let mut t = [0u16; 256];
@@ -307,6 +308,7 @@ impl CrcRandom {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn tables() {

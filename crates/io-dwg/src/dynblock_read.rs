@@ -14,6 +14,7 @@
 //! Where the JS throws outside its own `try` (a TypeError on malformed model values), this returns `Err` at the same
 //! point, keeping the changes made before it (read.rs ignores the error as read.js does).
 
+#[allow(unused_imports)]
 use std::collections::{HashMap, HashSet};
 
 use crate::bits::{BitReader, Codepage, Res, err};
@@ -472,7 +473,7 @@ fn action_kind(t: &str) -> &'static str {
 /// Add block.dynamic, block.dynamicOf and insert.dyn to a model (see the header).
 pub fn read_dynamic(model: &mut Obj) -> Res<()> {
     let mut blocks = match model.get_mut("blocks") {
-        Some(slot @ V::Arr(_)) => std::mem::take(slot),
+        Some(slot @ V::Arr(_)) => core::mem::take(slot),
         _ => V::Arr(Vec::new()),
     };
     let res = match &mut blocks {
@@ -686,6 +687,7 @@ fn references(blocks: &[V], objs: &HashMap<String, &Obj>, defs: &HashMap<String,
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn hex_keys() {

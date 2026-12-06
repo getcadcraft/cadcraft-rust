@@ -1,6 +1,7 @@
 //! Type decoders for tables and non-graphical objects (port of lib/dwg/objects-read.js, 20.4.44/45 and
 //! 20.4.51 onward). Field names are the JS record's (`rec.<name>` → `rec.f`, `rec._h.<name>` → `rec.h`).
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res, err};
 use crate::messages::msg;
 use crate::objects::{Ctx, Decoder, Record, hrefs, rest_handles, table_entry, table_entry_handles};

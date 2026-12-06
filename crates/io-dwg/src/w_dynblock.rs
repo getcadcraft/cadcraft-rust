@@ -11,6 +11,7 @@
 //! re-encode bit for bit from its own fields first, 'handles' / 'states' when the edit is not valid, 'layout' when the
 //! data does not have this layout.
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Codepage};
 use crate::obj;
 use crate::util::{b64, unb64, usize_to_f64};
@@ -289,6 +290,7 @@ pub fn rewrite_visibility(raw: &Obj, states: &V) -> Result<Obj, String> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     fn sample(ver: u32) -> VisFields {
         VisFields {

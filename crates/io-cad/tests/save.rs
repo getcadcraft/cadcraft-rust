@@ -251,3 +251,227 @@ fn empty_and_odd_drawings_save() {
     let (back, _) = dwg_round(&load(&json!({})), "2018");
     assert!(ents(&back).is_empty());
 }
+
+/// 0.12.1 layer states travel with the drawing (block CADCRAFT_LAYERSTATES): DXF R12, DXF 2000 and DWG give them back.
+#[test]
+fn layer_states_travel_in_dxf_r12_r2000_and_dwg() {
+    let mut d = load(&fixture());
+    for (name, note, at) in [("Plan", "the note", "2026-12-04T00:00:00.000Z"), ("Walls off", "", "2026-12-04T00:00:01.000Z")] {
+        let mut saved = false;
+        d.change("LAYERSTATE", |d| {
+            saved = cc_cad::layerstates::save(d, name, note, false, at).is_ok();
+            Ok(())
+        })
+        .expect("a change");
+        assert!(saved, "{name} saved");
+    }
+    let states = |v: &Value| -> Vec<(String, String, usize)> {
+        v["meta"]["layerStates"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|s| {
+                        (
+                            s["name"].as_str().unwrap_or("").to_string(),
+                            s["description"].as_str().unwrap_or("").to_string(),
+                            s["layers"].as_array().map(|l| l.len()).unwrap_or(0),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    // R12 and 2000: written, read back
+    for (label, text) in [
+        ("R12", cc_io_cad::dxf_write::write_dxf(&d).expect("R12 saves").0),
+        ("2000", cc_io_cad::dxf2000::write_dxf2000(&d).expect("2000 saves").0),
+    ] {
+        assert!(text.contains("CADCRAFT_LAYERSTATES"), "{label}: the block was not written");
+        assert!(text.contains("CCLAYERSTATES:0:"), "{label}: the payload was not written");
+        let back = load(&cc_io_cad::dxf_read::read_dxf(&text).expect("reads back")).snapshot();
+        let got = states(&back);
+        assert_eq!(got.len(), 2, "{label}: two states came back: {got:?}");
+        assert_eq!(got[0].0, "Plan", "{label}");
+        assert_eq!(got[0].1, "the note", "{label}");
+        assert_eq!(got[1].0, "Walls off", "{label}");
+        assert!(got[0].2 > 0, "{label}: a state keeps its layers");
+    }
+    // DWG, in each version the writer offers
+    for (key, _) in DWG_VERSIONS {
+        let (back, _) = dwg_round(&d, key);
+        let back = load(&back).snapshot();
+        let got = states(&back);
+        assert_eq!(got.len(), 2, "DWG {key}: two states came back: {got:?}");
+        assert_eq!(got[0].0, "Plan", "DWG {key}");
+        assert_eq!(got[1].0, "Walls off", "DWG {key}");
+    }
+    // and a file without states has none (the block is not written)
+    let plain = load(&fixture());
+    let text = cc_io_cad::dxf_write::write_dxf(&plain).expect("R12 saves").0;
+    assert!(!text.contains("CADCRAFT_LAYERSTATES"), "an empty drawing grew the block");
+    let back = cc_io_cad::dxf_read::read_dxf(&text).expect("reads back");
+    assert!(states(&back).is_empty());
+}
+
+/// 0.12.1's layer filters travel the same way its layer states do (block CADCRAFT_LAYERFILTERS).
+#[test]
+fn layer_filters_travel_in_dxf_r12_r2000_and_dwg() {
+    let mut d = load(&fixture());
+    d.change("LAYER FILTER", |d| {
+        let rule = cc_cad::layerfilters::clean_rule(&json!({"pattern": "WALL*", "on": true, "color": "#aabbcc"}));
+        cc_cad::layerfilters::save(d, "Walls", &rule).expect("saved");
+        let rule = cc_cad::layerfilters::clean_rule(&json!({"frozen": true}));
+        cc_cad::layerfilters::save(d, "Frozen", &rule).expect("saved");
+        Ok(())
+    })
+    .expect("a change");
+    let filters = |v: &Value| -> Vec<(String, String, String)> {
+        v["meta"]["layerFilters"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|f| {
+                        (
+                            f["name"].as_str().unwrap_or("").to_string(),
+                            f["rule"]["pattern"].as_str().unwrap_or("").to_string(),
+                            f["rule"]["linetype"].as_str().unwrap_or("-").to_string(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    for (label, text) in [
+        ("R12", cc_io_cad::dxf_write::write_dxf(&d).expect("R12 saves").0),
+        ("2000", cc_io_cad::dxf2000::write_dxf2000(&d).expect("2000 saves").0),
+    ] {
+        assert!(text.contains("CADCRAFT_LAYERFILTERS"), "{label}: the block was not written");
+        let back = load(&cc_io_cad::dxf_read::read_dxf(&text).expect("reads back")).snapshot();
+        let got = filters(&back);
+        assert_eq!(got.len(), 2, "{label}: {got:?}");
+        assert_eq!(got[0].0, "Walls");
+        assert_eq!(got[0].1, "WALL*");
+        assert_eq!(got[1].0, "Frozen");
+    }
+    for (key, _) in DWG_VERSIONS {
+        let (back, _) = dwg_round(&d, key);
+        let back = load(&back).snapshot();
+        let got = filters(&back);
+        assert_eq!(got.len(), 2, "DWG {key}: {got:?}");
+        assert_eq!(got[0].0, "Walls", "DWG {key}");
+    }
+    // the states block is untouched by a drawing that has filters only
+    let plain = load(&fixture());
+    let text = cc_io_cad::dxf_write::write_dxf(&plain).expect("R12 saves").0;
+    assert!(!text.contains("CADCRAFT_LAYERFILTERS"));
+}
+
+/// The drawing's registered applications (0.12.1 keeps them in the APPID table) survive a DXF save and read back.
+#[test]
+fn registered_application_names_travel_in_dxf() {
+    let mut d = load(&fixture());
+    d.meta.insert("regapps".into(), json!(["ALPHA", "ZED"]));
+    for (label, text) in [
+        ("R12", cc_io_cad::dxf_write::write_dxf(&d).expect("R12 saves").0),
+        ("2000", cc_io_cad::dxf2000::write_dxf2000(&d).expect("2000 saves").0),
+    ] {
+        let back = load(&cc_io_cad::dxf_read::read_dxf(&text).expect("reads back")).snapshot();
+        let names: Vec<String> = back["meta"]["regapps"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        assert!(names.iter().any(|n| n == "ALPHA"), "{label}: {names:?}");
+        assert!(names.iter().any(|n| n == "ZED"), "{label}: {names:?}");
+        assert!(!names.iter().any(|n| n == "ACAD"), "{label}: the standard names stay out of the record");
+    }
+    // and through DWG, in every version
+    for (key, _) in DWG_VERSIONS {
+        let (back, _) = dwg_round(&d, key);
+        let names: Vec<String> = back["meta"]["regapps"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        assert!(names.iter().any(|n| n == "ALPHA"), "DWG {key}: {names:?}");
+        assert!(names.iter().any(|n| n == "ZED"), "DWG {key}: {names:?}");
+    }
+    // a drawing that was never given any reports only the names its own xdata uses, never ALPHA or ZED
+    let plain = load(&fixture());
+    let text = cc_io_cad::dxf_write::write_dxf(&plain).expect("R12 saves").0;
+    let back = cc_io_cad::dxf_read::read_dxf(&text).expect("reads back");
+    let names: Vec<String> =
+        back["meta"]["regapps"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    assert!(!names.iter().any(|n| n == "ALPHA" || n == "ZED"), "{names:?}");
+}
+
+/// 0.12.1's block parameters travel in their own `CADCRAFT_BPARAMS` block (`CCBPR:` pieces), and a file without them
+/// does not grow the block.
+#[test]
+fn block_parameters_travel_in_dxf_r12_r2000_and_dwg() {
+    let input = json!({
+        "blocks": [{
+            "name": "DOOR", "base": { "x": 0, "y": 0 },
+            "entities": [{ "type": "line", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "bpk": 5 }],
+            "bp": {
+                "params": [{ "name": "W", "expr": "300", "min": 100, "max": 900, "step": 50 }],
+                "vis": [{ "name": "Type", "objects": [5], "states": [{ "name": "A", "show": [5] }, { "name": "B", "show": [] }] }],
+                "acts": [{ "t": "stretch", "x0": 0, "y0": -1, "x1": "W", "y1": 1, "dx": "W - 300", "dy": 0 }],
+                "grips": [{ "t": "linear", "name": "Width", "param": "W", "x": "W", "y": 0, "ax": 1, "ay": 0 }],
+                "k": 1
+            }
+        }],
+        "entities": [{ "type": "insert", "block": "DOOR", "x": 10, "y": 20, "bp": { "vals": { "W": "400" }, "vis": { "Type": "B" } } }]
+    });
+    let d = load(&input);
+    let payload = cc_cad::blockparams::payload_text(&d).expect("the source drawing has a payload");
+    assert!(payload.contains("400"), "the source insert kept its value: {payload}");
+    {
+        let data: Value = serde_json::from_str(&payload).expect("JSON");
+        let mut copy = load(&input);
+        let applied = cc_cad::blockparams::apply_payload(&mut copy, &data);
+        assert_eq!(applied.refs, 1, "the payload applies to a freshly loaded copy");
+    }
+    for (label, text) in [
+        ("R12", cc_io_cad::dxf_write::write_dxf(&d).expect("R12 saves").0),
+        ("2000", cc_io_cad::dxf2000::write_dxf2000(&d).expect("2000 saves").0),
+    ] {
+        assert!(text.contains("CADCRAFT_BPARAMS"), "{label}: the block was not written");
+        assert!(text.contains("CCBPR:0:"), "{label}: the payload was not written");
+        let raw = cc_io_cad::dxf_read::read_dxf(&text).expect("reads back");
+        let p = &raw["meta"]["blockParams"];
+        assert_eq!(p["refs"].as_array().map_or(0, Vec::len), 1, "{label}: the payload kept its reference: {p}");
+        assert_eq!(p["blocks"].as_array().map_or(0, Vec::len), 1, "{label}: the payload kept its block: {p}");
+        {
+            let mut stripped = raw.clone();
+            if let Some(m) = stripped.get_mut("meta").and_then(Value::as_object_mut) {
+                m.remove("blockParams");
+            }
+            let mut t = load(&stripped);
+            let a = cc_cad::blockparams::apply_payload(&mut t, p);
+            assert_eq!(a.refs, 1, "{label}: applied outside load: {a:?}");
+            let snap = t.snapshot();
+            let ins = snap["model"].as_array().and_then(|x| x.iter().find(|e| e["type"] == "insert")).unwrap_or(&Value::Null);
+            assert_eq!(ins["bp"]["vals"]["W"], "400", "{label}: the applied value is in the drawing: {ins}");
+        }
+        let back = load(&raw).snapshot();
+        let door = back["blocks"].as_array().and_then(|a| a.iter().find(|b| b["name"] == "DOOR")).unwrap_or(&Value::Null);
+        let bp = &door["bp"];
+        assert_eq!(bp["params"][0]["name"], "W", "{label}: {door}");
+        assert_eq!(bp["params"][0]["max"], 900.0, "{label}: the value set came back");
+        assert_eq!(bp["vis"][0]["states"][1]["name"], "B", "{label}");
+        assert_eq!(bp["acts"][0]["t"], "stretch", "{label}");
+        let ins = back["model"].as_array().and_then(|a| a.iter().find(|e| e["type"] == "insert")).unwrap_or(&Value::Null);
+        assert_eq!(ins["bp"]["vals"]["W"], "400", "{label}: the reference kept its own value: {ins}");
+        assert_eq!(ins["bp"]["vis"]["Type"], "B", "{label}");
+    }
+    for (key, _) in DWG_VERSIONS {
+        let (back, _) = dwg_round(&d, key);
+        let back = load(&back).snapshot();
+        let door = back["blocks"].as_array().and_then(|a| a.iter().find(|b| b["name"] == "DOOR")).unwrap_or(&Value::Null);
+        assert_eq!(door["bp"]["params"][0]["expr"], "300", "DWG {key}: {door}");
+        let ins = back["model"].as_array().and_then(|a| a.iter().find(|e| e["type"] == "insert")).unwrap_or(&Value::Null);
+        assert_eq!(ins["bp"]["vals"]["W"], "400", "DWG {key}: {ins}");
+    }
+    let plain = load(&fixture());
+    let text = cc_io_cad::dxf_write::write_dxf(&plain).expect("R12 saves").0;
+    assert!(!text.contains("CADCRAFT_BPARAMS"), "a drawing without block parameters grew the block");
+}

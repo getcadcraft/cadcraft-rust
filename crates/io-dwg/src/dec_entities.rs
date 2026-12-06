@@ -2,6 +2,7 @@
 //! record's (`rec.<name>` → `rec.f`, `rec._h.<name>` → `rec.h`). DICTIONARY lives in dec_objects.rs; REGION /
 //! 3DSOLID / BODY in solid_read.rs; the SURFACE family in surface_read.rs.
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res};
 use crate::objects::{Ctx, Decoder, Record, fits, hrefs};
 use crate::util::usize_from_i32;
@@ -978,6 +979,7 @@ fn mline(r: &mut BitReader, h: &mut BitReader, rec: &mut Record, _ctx: &Ctx) -> 
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use crate::bits::Codepage;
     use std::collections::HashMap;

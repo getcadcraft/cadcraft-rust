@@ -28,7 +28,7 @@ fn numbered<'a>(s: &'a str, prefix: &str) -> Option<(f64, &'a str)> {
 }
 
 /// The pieces of a numbered payload in `cc[0]` of each entity, sorted by number (stable).
-fn payload(ents: &[V], prefix: &str) -> Vec<String> {
+pub(crate) fn payload(ents: &[V], prefix: &str) -> Vec<String> {
     let mut parts: Vec<(f64, String)> = Vec::new();
     for e in ents {
         let cc = jsv::get(Some(e), "cc");

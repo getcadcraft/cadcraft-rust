@@ -9,7 +9,8 @@
 //! array of a million copies nested 16 deep, a NURBS of degree 100 000) this port stops with a plain error instead
 //! (Spec gap: the JS never answers there).
 
-use std::f64::consts::PI;
+#[allow(unused_imports)]
+use core::f64::consts::PI;
 
 use cc_m3d::Model;
 use cc_m3d::js;
@@ -1537,7 +1538,7 @@ impl Site<'_> {
                 for w in raw.split(' ') {
                     let try_s = if cur.is_empty() { w.to_string() } else { format!("{cur} {w}") };
                     if !cur.is_empty() && text_width(&try_s, e.h, 1.0) > e.width {
-                        rows.push(std::mem::replace(&mut cur, w.to_string()));
+                        rows.push(core::mem::replace(&mut cur, w.to_string()));
                     } else {
                         cur = try_s;
                     }
@@ -1715,7 +1716,7 @@ impl Site<'_> {
                     }
                     for (ol, holes) in outers {
                         let mut lps = Vec::with_capacity(holes.len().saturating_add(1));
-                        for q in std::iter::once(ol).chain(holes) {
+                        for q in core::iter::once(ol).chain(holes) {
                             let pts = loops.get(q).map_or(&[][..], Vec::as_slice);
                             lps.push(pts.iter().map(|p| self.p3(m, [p[0], p[1], 0.0])).collect());
                         }

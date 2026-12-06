@@ -1,6 +1,7 @@
 //! The R2007 (AC1021) container (port of lib/dwg/r2007.js; spec ch. 5): Reed-Solomon decoding, the R21
 //! LZ77 variant, file header, page map, section map and data pages.
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::bits::{Res, err};

@@ -6,6 +6,7 @@
 //! Spec gap: opcodes 0x10–0x1F are one family: length = (op & 7) + 2, op & 7 = 0 meaning "Long Compression Offset
 //!   + 7", and op & 8 adds 0x4000 to the offset; 0x11 is the terminator.
 
+#[allow(unused_imports)]
 const MIN_MATCH: usize = 3;
 const MAX_DIST: usize = 0x3FFF + 0x3FFF + 1;
 const HASH_BITS: u32 = 15;
@@ -221,6 +222,7 @@ impl Out {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn round_trip_with_the_reader() {

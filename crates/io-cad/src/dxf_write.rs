@@ -1307,7 +1307,8 @@ pub fn write_dxf_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_json::V
     w.w(2, "TABLES");
     let vports_v = doc.vports.as_ref().map(jsv::from_json);
     let panes = crate::vports::clean_panes(vports_v.as_ref());
-    if panes.is_some() || (doc.view_twist != 0.0 && !doc.view_twist.is_nan()) {
+    let view_state = crate::viewstate::from_meta(&doc.meta);
+    if panes.is_some() || (doc.view_twist != 0.0 && !doc.view_twist.is_nan()) || view_state.is_some() {
         let mut b = empty_bounds();
         for e in &model {
             let eb = entity_bounds(e, Some(&doc.blocks));
@@ -1318,12 +1319,16 @@ pub fn write_dxf_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_json::V
                 b.max_y = js::max(b.max_y, eb.max_y);
             }
         }
-        let fb = if valid_bounds(&b) {
-            ((b.min_x + b.max_x) / 2.0, (b.min_y + b.max_y) / 2.0, js::max_of([b.max_y - b.min_y, (b.max_x - b.min_x) / 1.6, 1e-6]) * 1.05)
-        } else {
-            (0.0, 0.0, 10.0)
+        let fb = match &view_state {
+            Some(v) if v.h > 0.0 => (v.cx, v.cy, v.h),
+            _ if valid_bounds(&b) => (
+                (b.min_x + b.max_x) / 2.0,
+                (b.min_y + b.max_y) / 2.0,
+                js::max_of([b.max_y - b.min_y, (b.max_x - b.min_x) / 1.6, 1e-6]) * 1.05,
+            ),
+            _ => (0.0, 0.0, 10.0),
         };
-        let recs = crate::vports::vport_records(vports_v.as_ref(), Some(fb), doc.view_twist);
+        let recs = crate::vports::vport_records_with(vports_v.as_ref(), Some(fb), doc.view_twist, view_state.as_ref());
         w.w(0, "TABLE");
         w.w(2, "VPORT");
         w.wn(70, jsv::us2f(recs.len()));
@@ -1366,6 +1371,12 @@ pub fn write_dxf_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_json::V
             if let Some(s) = r.sheet.as_ref().filter(|s| !s.is_empty()) {
                 w.w(1001, "CADCRAFT");
                 w.w(1000, encode_text(&format!("PANESHEET:{}", slice16(s, 0, 245))));
+            }
+            if !r.view_xd.is_empty() {
+                w.w(1001, "CADCRAFT");
+                for s in &r.view_xd {
+                    w.w(1000, encode_text(&slice16(s, 0, 245)));
+                }
             }
         }
         w.w(0, "ENDTAB");
@@ -1589,6 +1600,17 @@ pub fn write_dxf_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_json::V
         w.w(0, "ENDTAB");
     }
     let mut app_names: Vec<String> = vec!["ACAD".into(), "CADCRAFT".into()];
+    // the drawing's own registered applications (0.12.1 keeps them even when nothing uses them)
+    if let Some(serde_json::Value::Array(list)) = doc.meta.get("regapps") {
+        for a in list {
+            if let Some(n) = a.as_str() {
+                let up = n.to_uppercase();
+                if !up.is_empty() && !app_names.contains(&up) {
+                    app_names.push(up);
+                }
+            }
+        }
+    }
     for e in &every {
         if let V::Obj(o) = ev(e) {
             for a in jsv::keys_js(&props::props_xdata(&o, true)) {
@@ -1738,6 +1760,28 @@ pub fn write_dxf_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_json::V
             Ok(())
         };
         w.block(crate::model3d::M3D_BLOCK, (Some(&z), Some(&z)), &[], Some(&mut extra), None, None)?;
+    }
+    // 0.12.1's own records that travel this way (layer states, layer filters): one hidden block each
+    for (block, key, prefix) in crate::layerstates_file::META_BLOCKS {
+        let ls = crate::layerstates_file::chunks_of(doc, key, prefix);
+        if ls.is_empty() {
+            continue;
+        }
+        let z = V::Num(0.0);
+        let mut extra = |wr: &mut W| -> R<()> {
+            for s in &ls {
+                wr.w(0, "POINT");
+                wr.w(8, "0");
+                wr.w(10, "0.0");
+                wr.w(20, "0.0");
+                wr.w(30, "0.0");
+                wr.w(1001, "CADCRAFT");
+                wr.w(1000, s.clone());
+            }
+            Ok(())
+        };
+        w.used.insert(block.into());
+        w.block(block, (Some(&z), Some(&z)), &[], Some(&mut extra), None, None)?;
     }
     for (k, name) in &extra_layouts {
         let Some((li, l, list)) = layouts.get(*k) else { continue };

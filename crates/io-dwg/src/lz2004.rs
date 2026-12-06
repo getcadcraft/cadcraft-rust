@@ -4,6 +4,7 @@
 //! Reading past the input stops the decompression (the JavaScript reader's `undefined` arithmetic ends
 //! its loop the same way); the output keeps what was decoded.
 
+#[allow(unused_imports)]
 use crate::bits::{Res, err};
 use crate::messages::msg;
 

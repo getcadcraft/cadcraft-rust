@@ -7,7 +7,7 @@
 // Index arithmetic here (`t * 3 + k`, `v * 3 + k`) stays below the lengths of the arrays it indexes (every index is
 // read through `.get()`), and those lengths are bounded by memory: no product can overflow a usize.
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use cc_m3d::js;
@@ -360,7 +360,7 @@ pub fn print_check(mesh_in: &Mesh, opts: &CheckOpts) -> Report {
     let broken: HashSet<usize> = bad_shell.iter().map(|&t| shell_of.get(t).copied().unwrap_or(0)).collect();
     // volume and area per shell; overhangs; bed contact
     let mut vol = vec![0.0f64; shells];
-    let cos_limit = cos((90.0 - opts.overhang) * std::f64::consts::PI / 180.0);
+    let cos_limit = cos((90.0 - opts.overhang) * core::f64::consts::PI / 180.0);
     let mut zmax = 1.0f64;
     for s in size {
         zmax = js::max(zmax, s);
@@ -846,7 +846,7 @@ pub fn stl_binary(mesh: &Mesh, header: &str) -> Vec<u8> {
 }
 
 fn crc_table() -> &'static [u32; 256] {
-    static T: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
+    static T: cc_platform::once::Once<[u32; 256]> = cc_platform::once::Once::new();
     T.get_or_init(|| {
         let mut t = [0u32; 256];
         for (n, slot) in t.iter_mut().enumerate() {

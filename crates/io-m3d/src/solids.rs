@@ -7,6 +7,7 @@
 //! unions a subtraction makes (never deleted in the JS) live until the operation ends — the lazy CSG tree only folds a
 //! node no other handle holds, so this decides the result.
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::def::face_tris;
 use cc_m3d::edges::merge_coplanar;
@@ -302,6 +303,7 @@ pub fn solid_op(model: &mut Model, path: &[f64], op: &str, keep: &[f64], cut: &[
 
 #[cfg(test)]
 mod tests {
+
     use super::strip_number;
     #[test]
     fn names() {

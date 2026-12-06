@@ -1,6 +1,7 @@
 //! Raw passthrough data of a decoded record (port of lib/dwg/passthrough.js captureRaw, read side):
 //! `{ ver, n (bits), data (base64), h: [[code, 'HEX'], …], gfx?, ds? }`.
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Codepage};
 use crate::obj;
 use crate::objects::Record;

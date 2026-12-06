@@ -10,6 +10,7 @@
 //! diffuse colour; `<up_axis>` and `<unit meter>` are applied. A node placed by instance_node comes in as a
 //! component, so does a geometry used by more than one node; other nodes come in as groups.
 
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use cc_m3d::Model;
@@ -439,7 +440,7 @@ pub fn decode_uri_component(s: &str) -> Option<String> {
     let mut i = 0usize;
     let hex2 = |i: usize| -> Option<u8> {
         let h = b.get(i.saturating_add(1)..i.saturating_add(3))?;
-        let s = std::str::from_utf8(h).ok()?;
+        let s = core::str::from_utf8(h).ok()?;
         if !s.bytes().all(|c| c.is_ascii_hexdigit()) {
             return None;
         }
@@ -474,7 +475,7 @@ pub fn decode_uri_component(s: &str) -> Option<String> {
             seq.push(x);
             i = i.saturating_add(3);
         }
-        std::str::from_utf8(&seq).ok()?;
+        core::str::from_utf8(&seq).ok()?;
         out.extend_from_slice(&seq);
     }
     String::from_utf8(out).ok()
@@ -924,7 +925,7 @@ impl<'d> Dae<'d> {
                 ("translate", Some(v)) if v.len() == 3 => m = mmul(&m, &translation([g(v, 0), g(v, 1), g(v, 2)])),
                 ("rotate", Some(v)) if v.len() == 4 => {
                     if js::hypot(&[g(v, 0), g(v, 1), g(v, 2)]) > 0.0 {
-                        m = mmul(&m, &rotation([g(v, 0), g(v, 1), g(v, 2)], g(v, 3) * std::f64::consts::PI / 180.0, [0.0; 3]));
+                        m = mmul(&m, &rotation([g(v, 0), g(v, 1), g(v, 2)], g(v, 3) * core::f64::consts::PI / 180.0, [0.0; 3]));
                     }
                 }
                 ("scale", Some(v)) if v.len() == 3 => {
@@ -1229,6 +1230,6 @@ pub fn import_dae(model: &mut Model, text: &str, name: &str) -> Res<Imported> {
     report.insert("components".into(), Value::from(comps));
     report.insert("up".into(), Value::from(up));
     report.insert("meter".into(), Value::from(s));
-    report.insert("skipped".into(), Value::Object(std::mem::take(&mut x.skipped)));
+    report.insert("skipped".into(), Value::Object(core::mem::take(&mut x.skipped)));
     Ok(Imported { def: result, report, units: None })
 }
