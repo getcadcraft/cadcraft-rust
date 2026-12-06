@@ -1,0 +1,192 @@
+name: Release
+
+# Precompiled binaries, so nobody compiles to use CadCraft. A v* tag cuts a GitHub Release from the artifacts these
+# jobs build; `workflow_dispatch` builds the same artifacts without publishing, for a rehearsal.
+#
+# The SerenityOS asset needs a machine with the SerenityOS sysroot and the serenity-std toolchain (ports/serenity/
+# RUST-STD.md, CXX-RUNTIME.md): set the repository variable SERENITY_RUNNER=true once such a self-hosted runner is
+# registered. Without it the job stays skipped and the other three assets are still released.
+#
+# Only first-party actions are used (checkout, cache, upload/download-artifact); the release itself is made with the
+# `gh` CLI that the runners ship, so the supply chain grows no new action.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the leading v (default: the tag, else git describe)"
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          v="${{ github.event.inputs.version }}"
+          if [ -z "$v" ]; then
+            v="${GITHUB_REF_NAME#v}"
+          fi
+          case "$v" in v*) v="${v#v}" ;; esac
+          if [ -z "$v" ] || [ "$v" = "workflow_dispatch" ]; then
+            v="$(git describe --tags --always)"
+            v="${v#v}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "building CadCraft $v"
+
+  linux:
+    needs: version
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxrandr-dev libxi-dev libxcursor-dev libgl1-mesa-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: packaging/linux/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadcraft-linux
+          path: |
+            dist/cadcraft-*-linux-*.tar.gz
+            dist/cadcraft-*-linux-*.tar.gz.sha256
+
+  macos-x86:
+    needs: version
+    runs-on: macos-13
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-macos-x86-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: packaging/macos/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadcraft-macos-x86
+          path: |
+            dist/cadcraft-*-macos-*.zip
+            dist/cadcraft-*-macos-*.dmg
+            dist/cadcraft-*-macos-*.dmg.sha256
+
+  macos-arm:
+    needs: version
+    runs-on: macos-14
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-macos-arm-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: packaging/macos/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadcraft-macos-arm
+          path: |
+            dist/cadcraft-*-macos-*.zip
+            dist/cadcraft-*-macos-*.dmg
+            dist/cadcraft-*-macos-*.dmg.sha256
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-windows-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - shell: bash
+        run: packaging/windows/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadcraft-windows
+          path: |
+            dist/cadcraft-*-windows-*.zip
+            dist/cadcraft-*-windows-*.zip.sha256
+            dist/cadcraft-*-windows-setup.exe
+
+  release:
+    # The tag is the publish button; a manual dispatch only builds.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, linux, macos-x86, macos-arm, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish the release with the artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=$(find artifacts -type f | sort)
+          echo "$files"
+          # shellcheck disable=SC2086
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" $files --clobber
+          else
+            # shellcheck disable=SC2086
+            gh release create "${GITHUB_REF_NAME}" $files \
+              --title "CadCraft ${{ needs.version.outputs.version }}" \
+              --generate-notes
+          fi
+
+  serenity:
+    # Needs a self-hosted runner with the SerenityOS sysroot and the serenity-std toolchain. It uploads one extra
+    # asset to the release the job above made; it does not gate the other three platforms.
+    if: ${{ vars.SERENITY_RUNNER == 'true' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [version, release]
+    runs-on: self-hosted
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/serenity/package.sh
+      - name: Upload the SerenityOS asset and the external port
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v${VERSION}" \
+            "dist/cadcraft-serenity-${VERSION}-x86_64-serenity.tar.gz" \
+            "dist/cadcraft-serenity-${VERSION}-x86_64-serenity.tar.gz.sha256" \
+            "dist/cadcraft-serenity-${VERSION}-port.tar.gz" \
+            "dist/cadcraft-serenity-${VERSION}-port.tar.gz.sha256" \
+            --clobber

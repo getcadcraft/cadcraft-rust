@@ -8,6 +8,21 @@ Preview: https://rust.getcadcraft.com (unlisted).
 
 Status: see [ROADMAP.md](ROADMAP.md) and [docs/roadmap.md](docs/roadmap.md).
 
+## Install
+
+Precompiled builds, so using CadCraft needs no toolchain: [packaging/README.md](packaging/README.md).
+
+- **Linux**: `cadcraft-<version>-linux-<arch>.tar.gz` - extract and run `sh install.sh --user` (or with `sudo` for
+  `/usr/local`).
+- **Windows**: portable zip, or the setup wizard when the release has one.
+- **macOS**: `CadCraft.app` in a `.dmg`.
+- **SerenityOS**: a prebuilt x86_64-serenity tarball. Install it into a disk image from any host with
+  `packaging/serenity/install-into-image.sh` (no SerenityOS source tree, no compiler, no rebuild), or as root inside
+  Serenity with the package's `install.sh`; the Start menu entry appears under Graphics, and both write the
+  `/usr/Ports/installed.db` line that `PackageManager -l` lists.
+
+Releases are built by `.github/workflows/release.yml` on a `v*` tag; the browser build is the preview above.
+
 ## Build
 
 ```sh

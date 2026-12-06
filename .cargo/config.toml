@@ -2,4 +2,7 @@
 xtask = "run --quiet --package xtask --"
 
 [target.wasm32-unknown-unknown]
-rustflags = ["-C", "target-feature=+simd128"]
+# +simd128 is the web build's baseline; `getrandom_backend="wasm_js"` is what getrandom 0.3 requires on
+# wasm32-unknown-unknown (its wasm backend is chosen by cfg, and its `wasm_js` feature alone is not enough - the crate
+# says so itself). Both crates that use getrandom (cc-live, cc-mcp) enable that feature for this target.
+rustflags = ["-C", "target-feature=+simd128", "--cfg", 'getrandom_backend="wasm_js"']

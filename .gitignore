@@ -6,3 +6,11 @@
 /dist
 /corpus
 *.profraw
+ports/serenity/abi-check/out/
+target/
+ports/serenity/abi-check/layout-c
+__pycache__/
+*.pyc
+ports/serenity/reports/
+# rustc dumps these next to the workspace when it ICEs or segfaults
+rustc-ice-*.txt

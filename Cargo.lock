@@ -304,7 +304,7 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "cadcraft"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-civil",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-cli"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -363,8 +363,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadcraft-serenity"
+version = "0.12.1"
+dependencies = [
+ "cc-cad",
+ "cc-cad-geom",
+ "cc-drawing",
+ "cc-engine",
+ "cc-gcons",
+ "cc-geom",
+ "cc-io-cad",
+ "cc-io-dwg",
+ "cc-lang",
+ "cc-render",
+ "cc-ribbon",
+ "cc-serenity-gui",
+ "serde_json",
+]
+
+[[package]]
 name = "cadcraft-shot"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-engine",
  "cc-io-cad",
@@ -380,7 +399,7 @@ dependencies = [
 
 [[package]]
 name = "cadcraft-web"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-io-dwg",
  "cc-lang",
@@ -440,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "cc-bim"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-civil",
@@ -458,7 +477,7 @@ dependencies = [
 
 [[package]]
 name = "cc-cad"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-geom",
  "serde",
@@ -467,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "cc-cad-geom"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-drawing",
@@ -479,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "cc-civil"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-clock",
@@ -493,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "cc-clock"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "jiff",
  "js-sys",
@@ -501,7 +520,7 @@ dependencies = [
 
 [[package]]
 name = "cc-detail"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -517,7 +536,7 @@ dependencies = [
 
 [[package]]
 name = "cc-drawing"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-geom",
  "serde",
@@ -526,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "cc-dwgview"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -541,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "cc-engine"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -568,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "cc-gcons"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -579,11 +598,11 @@ dependencies = [
 
 [[package]]
 name = "cc-geom"
-version = "0.0.1"
+version = "0.12.1"
 
 [[package]]
 name = "cc-io-cad"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -592,6 +611,7 @@ dependencies = [
  "cc-io-dwg",
  "cc-lang",
  "cc-m3d",
+ "encoding_rs",
  "image",
  "miniz_oxide 0.8.9",
  "rayon",
@@ -601,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-civil"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-civil",
@@ -623,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-detail"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -638,21 +658,21 @@ dependencies = [
 
 [[package]]
 name = "cc-io-dwg"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad-geom",
  "cc-drawing",
  "cc-geom",
+ "cc-platform",
  "encoding_rs",
  "rayon",
  "serde_json",
  "thiserror 2.0.21",
- "web-time",
 ]
 
 [[package]]
 name = "cc-io-ifc"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-manifold",
  "libm",
@@ -661,11 +681,12 @@ dependencies = [
 
 [[package]]
 name = "cc-io-m3d"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-lang",
  "cc-m3d",
  "cc-manifold",
+ "cc-platform",
  "libm",
  "serde_json",
  "unicode-general-category",
@@ -673,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-markup"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-m3d",
  "cc-markup",
@@ -686,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-skp"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "crc32fast",
  "memchr",
@@ -696,7 +717,7 @@ dependencies = [
 
 [[package]]
 name = "cc-io-takeoff"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-clock",
  "cc-m3d",
@@ -710,14 +731,14 @@ dependencies = [
 
 [[package]]
 name = "cc-lang"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "cc-lisp"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-cad-geom",
@@ -727,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "cc-live"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "chacha20poly1305",
@@ -746,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "cc-m3d"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-lang",
  "libm",
@@ -755,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "cc-m3d-files"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-io-dwg",
  "cc-io-m3d",
@@ -766,7 +787,7 @@ dependencies = [
 
 [[package]]
 name = "cc-m3d-tools"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-geom",
  "cc-lang",
@@ -777,7 +798,7 @@ dependencies = [
 
 [[package]]
 name = "cc-manifold"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "libm",
  "serde_json",
@@ -785,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "cc-markup"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-clock",
@@ -798,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "cc-mcp"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -822,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "cc-part"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-lang",
@@ -835,8 +856,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cc-platform"
+version = "0.12.1"
+dependencies = [
+ "serenity-sys",
+]
+
+[[package]]
 name = "cc-proj"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-cad",
  "cc-m3d",
@@ -846,7 +874,7 @@ dependencies = [
 
 [[package]]
 name = "cc-recovery"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-clock",
  "serde_json",
@@ -854,7 +882,7 @@ dependencies = [
 
 [[package]]
 name = "cc-render"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-drawing",
  "cc-geom",
@@ -864,8 +892,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cc-ribbon"
+version = "0.12.1"
+
+[[package]]
+name = "cc-serenity-gui"
+version = "0.12.1"
+dependencies = [
+ "cc-cad-geom",
+ "cc-drawing",
+ "cc-render",
+]
+
+[[package]]
 name = "cc-takeoff"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-lang",
  "cc-m3d",
@@ -876,7 +917,7 @@ dependencies = [
 
 [[package]]
 name = "cc-tools"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-drawing",
  "cc-geom",
@@ -884,7 +925,7 @@ dependencies = [
 
 [[package]]
 name = "cc-ui-egui"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "cc-bim",
  "cc-cad",
@@ -915,6 +956,7 @@ dependencies = [
  "cc-part",
  "cc-recovery",
  "cc-render",
+ "cc-ribbon",
  "cc-takeoff",
  "cc-video",
  "egui",
@@ -930,7 +972,7 @@ dependencies = [
 
 [[package]]
 name = "cc-video"
-version = "0.0.1"
+version = "0.12.1"
 
 [[package]]
 name = "cfg-if"
@@ -1688,13 +1730,13 @@ dependencies = [
 [[package]]
 name = "getrandom"
 version = "0.3.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 5.3.0",
  "wasip2",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2358,9 +2400,8 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.190"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78"
+version = "0.2.191"
+source = "git+https://github.com/erkinalp/rust-libc?rev=6f50cb957cfae120e51166d606c1f14ce2695416#6f50cb957cfae120e51166d606c1f14ce2695416"
 
 [[package]]
 name = "libloading"
@@ -3595,6 +3636,10 @@ checksum = "4e7523beb55eece201a2356bee0bbca0d1ab466c14c07703b2e0ee6d42cb0c2c"
 dependencies = [
  "serde_core",
 ]
+
+[[package]]
+name = "serenity-sys"
+version = "0.1.0"
 
 [[package]]
 name = "sha1"
@@ -4881,7 +4926,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.0.1"
+version = "0.12.1"
 dependencies = [
  "serde_json",
 ]
