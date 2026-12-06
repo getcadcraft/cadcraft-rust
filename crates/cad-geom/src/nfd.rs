@@ -1,5 +1,6 @@
 /// Characters above U+007F whose canonical decomposition (NFD) starts with a printable ASCII character, with that
 /// character: what `ch.normalize("NFD")[0]` gives (Unicode data as Node 24 ships it; generated, sorted).
+#[allow(unused_imports)]
 #[rustfmt::skip]
 pub(crate) const NFD_ASCII: [(u16, u8); 495] = [
     (0x00C0, 65), (0x00C1, 65), (0x00C2, 65), (0x00C3, 65), (0x00C4, 65), (0x00C5, 65), (0x00C7, 67), (0x00C8, 69),

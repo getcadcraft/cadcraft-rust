@@ -2,6 +2,7 @@
 //! -3 default); an object may have `lt` (a name or 'ByBlock'; absent = by layer), `lw` (mm, -2 by block, -3 default)
 //! and `lts` (its own linetype scale). `doc.linetypes` holds a file's patterns; `meta.ltscale` is LTSCALE.
 
+#[allow(unused_imports)]
 use cc_cad::entity::Entity;
 use cc_cad::omap::OMap;
 use cc_cad::{Doc, Layer, js};

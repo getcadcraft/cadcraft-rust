@@ -21,6 +21,7 @@
 // `!(x > y)` is how the JS says "not greater, or NaN": kept as written for parity.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
+#[allow(unused_imports)]
 pub mod ckeep;
 pub mod con;
 pub mod gcons;
@@ -29,6 +30,7 @@ pub mod paramsdoc;
 pub mod swsketch;
 
 pub mod tr {
+    #[allow(unused_imports)]
     /// The language catalog messages come from (cc-cad's).
     pub type Tr = cc_cad::i18n::Catalog;
 }

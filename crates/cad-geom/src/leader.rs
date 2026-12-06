@@ -1,6 +1,7 @@
 //! leader.js: multileaders — ONE entity that draws itself like a dimension:
 //! `{ type: 'mleader', pts: [{x, y}, …], dir: 1 | -1, s, h, ww?, ls?, st: { asz, dogleg, gap } }`.
 
+#[allow(unused_imports)]
 use cc_cad::entity::{Color, Entity, Geo, Hatch, Obj, Poly, Text, Vertex};
 use cc_cad::js;
 use cc_geom::P2;

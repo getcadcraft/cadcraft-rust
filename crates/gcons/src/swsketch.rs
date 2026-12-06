@@ -6,7 +6,7 @@
 //! The text is the JS's byte for byte (kdiff checks SWBOUT's download); numbers go through the JS's own formatting
 //! (`toFixed`, `toPrecision`, `toExponential`), angles through V8's fdlibm `sin` / `cos` and msun `atan`. The macro
 //! has not been run in SolidWorks (0.5 says so in the file and on the command line).
-
+#[allow(unused_imports)]
 use cc_cad::Doc;
 use cc_cad::entity::Geo;
 use cc_cad::i18n::Catalog;
@@ -545,7 +545,7 @@ pub fn doc_to_swb(tr: &Catalog, doc: &Doc, name: &str, date: &str) -> Result<Swb
             exprs.into_iter().map(undef).collect()
         };
         let cv = c.obj.get("value").map_or(f64::NAN, js::to_number);
-        let value = if c.typ == "angle" { num(cv * std::f64::consts::PI / 180.0) } else { m(cv) };
+        let value = if c.typ == "angle" { num(cv * core::f64::consts::PI / 180.0) } else { m(cv) };
         let cname = c.obj.get("name").map_or_else(|| "undefined".to_string(), js::to_js_string);
         dims.push("swModel.ClearSelection2 True".into());
         for (j, x) in pick_list.iter().enumerate() {
@@ -791,6 +791,7 @@ pub fn iso_date(ms: f64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     #[test]

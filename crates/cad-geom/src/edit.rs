@@ -1,8 +1,9 @@
 //! geom.js, part 4: OFFSET, TRIM / EXTEND, FILLET of two lines, REVCLOUD, BREAK, LENGTHEN, JOIN, STRETCH, AREA.
 //!
-//! Where the JS compares objects by identity (`c !== e`), the Rust compares references (`std::ptr::eq`): pass the
+//! Where the JS compares objects by identity (`c !== e`), the Rust compares references (`core::ptr::eq`): pass the
 //! picked object as a reference into the same slice as the cutters / boundaries when it is one of them.
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::entity::{Circle, Color, Entity, Geo, Inf, Poly, Vertex};
 use cc_cad::js;
@@ -20,7 +21,7 @@ fn set_xy(v: &mut [Vertex], i: usize, x: f64, y: f64) {
     }
 }
 fn same(a: &Entity, b: &Entity) -> bool {
-    std::ptr::eq(a, b)
+    core::ptr::eq(a, b)
 }
 fn same_id(c: &Entity, e: &Entity) -> bool {
     c.id.is_some() && c.id == e.id
@@ -48,7 +49,7 @@ fn dedupe(list: Vec<f64>) -> Vec<f64> {
     out
 }
 fn sort_nums(v: &mut [f64]) {
-    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -759,7 +760,7 @@ pub fn fillet_lines(a: &Entity, b: &Entity, r: f64, pick_a: P2, pick_b: P2) -> O
     let mut a0 = (pa.y - c.y).jatan2(pa.x - c.x);
     let mut a1 = (pb.y - c.y).jatan2(pb.x - c.x);
     if norm_angle(a1 - a0) > PI {
-        std::mem::swap(&mut a0, &mut a1);
+        core::mem::swap(&mut a0, &mut a1);
     }
     let arc = Entity::with(arc_ent(c.x, c.y, r, norm_angle(a0), norm_angle(a1)), a.layer.clone(), Some(Color::or_null(&a.color)));
     Some(Fillet {
@@ -909,7 +910,7 @@ pub fn break_entity(e: &Entity, p1: P2, p2: P2) -> Result<Vec<Entity>, &'static 
         return Ok(sub_entity(&open, t2, t1 + n).into_iter().collect());
     }
     if t2 < t1 {
-        std::mem::swap(&mut t1, &mut t2);
+        core::mem::swap(&mut t1, &mut t2);
     }
     let mt = if is_poly(e) { f(pts_len(e)) - 1.0 } else { 1.0 };
     let tn = tiny(e);
@@ -1052,7 +1053,7 @@ fn piece_verts(e: &Entity) -> Option<Vec<Vertex>> {
     }
 }
 fn reverse_verts(v: &[Vertex]) -> Vec<Vertex> {
-    let prev = std::iter::once(None).chain(v.iter().map(Some));
+    let prev = core::iter::once(None).chain(v.iter().map(Some));
     let mut out: Vec<Vertex> = v.iter().zip(prev).map(|(q, pb)| Vertex::new(q.x, q.y, pb.map_or(0.0, |b| -b.bulge()))).collect();
     out.reverse();
     out
@@ -1108,7 +1109,7 @@ pub fn join_entities(ents: &[Entity], tol: Option<f64>) -> (Vec<Joined>, Vec<Opt
         let arcs: Vec<&cc_cad::entity::Arc> = list.iter().filter_map(|e| if let Geo::Arc(x) = &e.geo { Some(x) } else { None }).collect();
         if arcs.iter().all(|e| js::hypot(e.cx - a.cx, e.cy - a.cy) <= t * 1e3 && (e.r - a.r).abs() <= t * 1e3) {
             let mut spans: Vec<(f64, f64)> = arcs.iter().map(|e| arc_range(e.a0, e.a1)).collect();
-            spans.sort_by(|x, y| (x.0 - y.0).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+            spans.sort_by(|x, y| (x.0 - y.0).partial_cmp(&0.0).unwrap_or(core::cmp::Ordering::Equal));
             let mut merged: Vec<(f64, f64)> = Vec::new();
             for (s0, s1) in spans {
                 match merged.last_mut() {

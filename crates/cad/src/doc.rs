@@ -10,8 +10,9 @@
 //! Instead of listeners, the events doc.js emits ('change', 'layers', 'load', 'space') queue up in order:
 //! [`Doc::drain_events`].
 
+#[allow(unused_imports)]
+use core::fmt;
 use std::collections::HashMap;
-use std::fmt;
 
 use cc_geom::P2;
 use serde_json::Value;
@@ -62,7 +63,7 @@ impl fmt::Display for DocError {
         }
     }
 }
-impl std::error::Error for DocError {}
+impl core::error::Error for DocError {}
 
 /// A layer: { name, color, on, frozen, locked, plot, linetype, lineweight, newVpFrozen? } plus any other keys a
 /// layer tool set (`tr`, …).
@@ -106,6 +107,16 @@ impl Layer {
             _ => "Continuous".into(),
         };
         let lineweight = js::finite(g("lineweight")).unwrap_or(-3.0);
+        // what this crate has no field for (`pstyle`, `tr`, `description`, …) is kept as it came, as `to_value` writes it
+        let mut extra = Obj::new();
+        if let Some(o) = l.as_object() {
+            for (k, v) in o {
+                if !matches!(k.as_str(), "name" | "color" | "on" | "frozen" | "locked" | "plot" | "linetype" | "lineweight" | "newVpFrozen")
+                {
+                    extra.insert(k.clone(), v.clone());
+                }
+            }
+        }
         Layer {
             name,
             color,
@@ -116,7 +127,7 @@ impl Layer {
             linetype: Some(linetype),
             lineweight: Some(lineweight),
             new_vp_frozen: if js::truthy(g("newVpFrozen")) { Some(true) } else { None },
-            extra: Obj::new(),
+            extra,
         }
     }
     /// A layer object as a layer table entry (setLayerState: kept as given).
@@ -189,10 +200,12 @@ pub struct Block {
     pub attdefs: Option<Vec<Value>>,
     pub xref: Option<Value>,
     pub dyn_: Option<Value>,
+    /// the block's parameters (`blockparams.js` `block.bp`; taken when a drawing is read and written with it)
+    pub bp: Option<crate::blockparams::BlockParams>,
 }
 impl Block {
     pub fn new(name: &str, base: P2, entities: Vec<Entity>) -> Self {
-        Block { name: name.into(), base, entities: entities.into(), attdefs: None, xref: None, dyn_: None }
+        Block { name: name.into(), base, entities: entities.into(), attdefs: None, xref: None, dyn_: None, bp: None }
     }
     /// From the JSON shape `{ name, base, entities, attdefs?, xref?, dyn? }` as given (no normalising).
     pub fn from_value(v: &Value) -> Block {
@@ -205,7 +218,8 @@ impl Block {
         let attdefs = v.get("attdefs").and_then(Value::as_array).filter(|a| !a.is_empty()).cloned();
         let xref = v.get("xref").filter(|x| x.is_object()).cloned();
         let dyn_ = v.get("dyn").filter(|x| x.is_object()).cloned();
-        Block { name, base, entities, attdefs, xref, dyn_ }
+        let bp = v.get("bp").and_then(crate::blockparams::clean_bp);
+        Block { name, base, entities, attdefs, xref, dyn_, bp }
     }
     pub fn to_value(&self) -> Value {
         let mut m = Obj::new();
@@ -220,6 +234,9 @@ impl Block {
         }
         if let Some(d) = &self.dyn_ {
             m.insert("dyn".into(), d.clone());
+        }
+        if let Some(bp) = &self.bp {
+            m.insert("bp".into(), crate::blockparams::to_value(bp));
         }
         Value::Object(m)
     }
@@ -648,7 +665,7 @@ impl Doc {
     }
     /// The events since the last call, in order.
     pub fn drain_events(&mut self) -> Vec<DocEvent> {
-        std::mem::take(&mut self.events)
+        core::mem::take(&mut self.events)
     }
 
     pub fn dirty(&self) -> bool {
@@ -923,6 +940,13 @@ impl Doc {
                 }
             }
         }
+        // dimensions tied to objects follow them, in the same undo step (dims-assoc.js `dimAssocHook`)
+        if result.is_ok()
+            && crate::dimassoc::enabled()
+            && let Err(e) = self.dim_assoc_after_change()
+        {
+            result = Err(e);
+        }
         let step = self.pending.take().unwrap_or(Step { label: label.into(), ops: Vec::new() });
         match result {
             Err(e) => {
@@ -943,6 +967,29 @@ impl Doc {
                 Ok(r)
             }
         }
+    }
+    /// dims-assoc.js `dimAssocHook`: the objects this change touched, with the object each had before the change
+    /// (None = added), one space at a time. The updates go into the same step ([`crate::dimassoc::sync_map`]).
+    fn dim_assoc_after_change(&mut self) -> Result<(), DocError> {
+        let (order, recs) = {
+            let Some(step) = self.pending.as_ref() else { return Ok(()) };
+            let mut order: Vec<SpaceId> = Vec::new();
+            let mut recs: HashMap<SpaceId, crate::dimassoc::Recs> = HashMap::new();
+            for op in &step.ops {
+                let Op::Ent { space, id, before, .. } = op else { continue };
+                if !order.contains(space) {
+                    order.push(*space);
+                }
+                recs.entry(*space).or_default().entry(*id).or_insert_with(|| before.as_deref().cloned());
+            }
+            (order, recs)
+        };
+        for space in order {
+            if let Some(r) = recs.get(&space) {
+                crate::dimassoc::sync_map(self, space, r)?;
+            }
+        }
+        Ok(())
     }
     /// commands.js's VIEWLABEL edit hook, inside the change before it is recorded: a view label (a text carrying
     /// `field: {k: 'vpview', vp}`) follows its viewport's view name in the same undo step.
@@ -1108,6 +1155,7 @@ impl Doc {
             attdefs: b.attdefs.clone().filter(|a| !a.is_empty()),
             xref: b.xref.clone().filter(Value::is_object),
             dyn_: b.dyn_.clone().filter(Value::is_object),
+            bp: b.bp.clone().filter(|p| crate::blockparams::has_bp(Some(p))),
         };
         self.blocks.insert(b.name.clone(), after.clone());
         self.push(Op::Block { name: b.name.clone(), before, after: Some(after.clone()) })?;
@@ -1187,8 +1235,10 @@ impl Doc {
     pub fn set_parametric(&mut self, constraints: Vec<crate::constraint::Con>, params: Value) -> Result<(), DocError> {
         self.must_be_in_change()?;
         let after = std::sync::Arc::new(constraints);
-        let before =
-            (std::mem::replace(&mut self.constraints, std::sync::Arc::clone(&after)), std::mem::replace(&mut self.params, params.clone()));
+        let before = (
+            core::mem::replace(&mut self.constraints, std::sync::Arc::clone(&after)),
+            core::mem::replace(&mut self.params, params.clone()),
+        );
         self.push(Op::Parametric { before, after: (after, params) })
     }
     /// model3d.js `Model3D.record(label, before, after)`: a 3D edit in this drawing's history — inside the open change,
@@ -1209,11 +1259,11 @@ impl Doc {
     /// The file's parametric payload and CCREF keys `load` kept (once).
     pub fn take_pending_parametric(&mut self) -> Option<(Value, Vec<(String, u64)>)> {
         let raw = self.parametric.take()?;
-        Some((raw, std::mem::take(&mut self.parametric_refs)))
+        Some((raw, core::mem::take(&mut self.parametric_refs)))
     }
     pub fn set_views(&mut self, list: Vec<View>) -> Result<(), DocError> {
         self.must_be_in_change()?;
-        let before = std::mem::replace(&mut self.views, list.clone());
+        let before = core::mem::replace(&mut self.views, list.clone());
         self.push(Op::Views { before, after: list })
     }
     /// Replace the list of layouts (add, remove, rename, re-order, change paper).
@@ -1222,7 +1272,7 @@ impl Doc {
         for l in &list {
             self.spaces.entry(l.space).or_default();
         }
-        let before = std::mem::replace(&mut self.layouts, list.clone());
+        let before = core::mem::replace(&mut self.layouts, list.clone());
         self.push(Op::Layouts { before, after: list.clone() })?;
         if !self.in_model() && !list.iter().any(|l| l.space == self.space) {
             self.space = MODEL;
@@ -1559,6 +1609,12 @@ impl Doc {
                 (n, o)
             })
             .collect();
+        // block parameters ride the drawing in their own `CADCRAFT_BPARAMS` block; the reader kept the payload in
+        // `meta.blockParams`, and it is put on the definitions and references here (never kept in `meta`).
+        if let Some(v) = self.meta.get("blockParams").cloned() {
+            let _ = crate::blockparams::apply_payload(self, &v);
+            self.meta.remove("blockParams");
+        }
         self.undo_stack.clear();
         self.redo_stack.clear();
         self.version = self.version.saturating_add(1);

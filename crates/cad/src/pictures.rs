@@ -5,6 +5,7 @@
 //! PNG / JPEG headers. File bytes are hostile: only the headers are read here (the image is decoded by the window,
 //! with limits), and a file over 64 MB or 100 million pixels is refused.
 
+#[allow(unused_imports)]
 use std::sync::Arc;
 
 use crate::omap::OMap;

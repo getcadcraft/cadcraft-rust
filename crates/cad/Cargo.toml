@@ -17,5 +17,5 @@ workspace = true
 
 [dependencies]
 cc-geom.workspace = true
-serde.workspace = true
-serde_json.workspace = true
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }

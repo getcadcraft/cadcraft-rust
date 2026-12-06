@@ -3,6 +3,7 @@
 //! (ToNumber), `String(v)`, truthiness, and `trim` over JS white space. Exact to the JS engine's output wherever the
 //! spec fixes it.
 
+#[allow(unused_imports)]
 use serde_json::Value;
 
 /// V8's `Math.hypot(a, b)`: the Kahan-compensated sum of squares, scaled by the larger argument.
@@ -126,10 +127,10 @@ struct StackW {
     len: usize,
 }
 
-impl std::fmt::Write for StackW {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        let end = self.len.checked_add(s.len()).ok_or(std::fmt::Error)?;
-        self.buf.get_mut(self.len..end).ok_or(std::fmt::Error)?.copy_from_slice(s.as_bytes());
+impl core::fmt::Write for StackW {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let end = self.len.checked_add(s.len()).ok_or(core::fmt::Error)?;
+        self.buf.get_mut(self.len..end).ok_or(core::fmt::Error)?.copy_from_slice(s.as_bytes());
         self.len = end;
         Ok(())
     }
@@ -142,7 +143,7 @@ pub fn shortest_digits(x: f64) -> Digits {
 
 /// `quick`: skip the exact tie check when the binary value cannot be a tie (see `even_tie`).
 fn shortest_digits_with(x: f64, quick: bool) -> Digits {
-    use std::fmt::Write as _;
+    use core::fmt::Write as _;
     let mut w = StackW { buf: [0; 48], len: 0 };
     let mut d = Digits { buf: [0; 24], len: 0, n: 1 };
     if write!(w, "{x:e}").is_err() {
@@ -161,7 +162,7 @@ fn shortest_digits_with(x: f64, quick: bool) -> Digits {
             d.len = d.len.saturating_add(1);
         }
     }
-    let e: i64 = std::str::from_utf8(exp).ok().and_then(|t| t.parse().ok()).unwrap_or(0);
+    let e: i64 = core::str::from_utf8(exp).ok().and_then(|t| t.parse().ok()).unwrap_or(0);
     d.n = e.saturating_add(1);
     even_tie(x, &mut d, quick);
     d
@@ -171,7 +172,7 @@ fn shortest_digits_with(x: f64, quick: bool) -> Digits {
 /// Rust's shortest form takes the upper. Ties happen when x sits exactly halfway, e.g. f32 values such as
 /// 248.032257080078125 → "248.03225708007812".
 fn even_tie(x: f64, d: &mut Digits, quick: bool) {
-    use std::fmt::Write as _;
+    use core::fmt::Write as _;
     let k = d.len;
     let km1 = k.saturating_sub(1);
     let Some(&last) = d.buf.get(k.wrapping_sub(1)) else { return };

@@ -7,7 +7,7 @@
 //!
 //! Hostile input: iterations are capped (100 Newton steps × 12 μ tries × 20 halvings), `wrap` of a huge or non-finite
 //! angle does not loop (the JS would), and every lookup is checked (a missing field reads NaN, as `undefined` does).
-
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use cc_cad::entity::{Entity, Geo};
@@ -16,8 +16,8 @@ use cc_cad_geom::jsmath::JsMath;
 
 use crate::con::{Con, Ref};
 
-const TAU: f64 = std::f64::consts::PI * 2.0;
-const PI: f64 = std::f64::consts::PI;
+const TAU: f64 = core::f64::consts::PI * 2.0;
+const PI: f64 = core::f64::consts::PI;
 
 /// The entity kinds constraints work on (`SOLVABLE`).
 pub fn solvable(e: &Entity) -> bool {
@@ -1107,7 +1107,7 @@ pub struct Solved {
 pub fn solve_system(cs: &[Con], get: &dyn Fn(u64) -> Option<Entity>, pinned: Option<&Pins>, max_iter: usize) -> Solved {
     let mut sys = build_system(cs, get, pinned);
     let tol = tolerance(&sys.ents);
-    let mut x = std::mem::take(&mut sys.x);
+    let mut x = core::mem::take(&mut sys.x);
     let (ok, it) = newton(&sys, &mut x, tol, max_iter);
     let mut updates = Vec::new();
     if ok {
@@ -1169,7 +1169,7 @@ pub struct Analysis {
 pub fn analyze(cs: &[Con], get: &dyn Fn(u64) -> Option<Entity>) -> Analysis {
     let mut sys = build_system(cs, get, None);
     let tol = tolerance(&sys.ents);
-    let mut x = std::mem::take(&mut sys.x);
+    let mut x = core::mem::take(&mut sys.x);
     let j = jacobian(&sys, &mut x);
     let n = x.len();
     let mut q: Vec<Vec<f64>> = Vec::new();
@@ -1347,6 +1347,7 @@ fn _unused(_: Ref) {}
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
     use cc_cad::entity::{Geo, Line};
 
@@ -1376,6 +1377,6 @@ mod tests {
     fn huge_angles_do_not_loop() {
         assert!(wrap(1e300).is_finite());
         assert!(wrap(f64::INFINITY).is_nan());
-        assert!((wrap(3.0 * std::f64::consts::PI) - std::f64::consts::PI).abs() < 1e-12);
+        assert!((wrap(3.0 * core::f64::consts::PI) - core::f64::consts::PI).abs() < 1e-12);
     }
 }

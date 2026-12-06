@@ -3,6 +3,7 @@
 //! `text` is '' for the measured value or an override where '<>' stands for it; `st` the style (DIM_DEFAULTS +
 //! dimstyle.js extras, sizes × st.scale).
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::entity::{Arc, Color, Dim, Entity, Geo, Hatch, Obj, Text};
 use cc_cad::js;
@@ -15,7 +16,7 @@ use crate::geom::*;
 
 pub use cc_cad::doc::{DIM_DEFAULTS, dim_defaults};
 /// Dimension kinds; their names for people are the catalog keys `dimkind.<kind>`.
-pub const DIM_KINDS: [&str; 5] = ["linear", "aligned", "angular", "radius", "diameter"];
+pub const DIM_KINDS: [&str; 6] = ["linear", "aligned", "angular", "radius", "diameter", "jogged"];
 pub const DIM_POINT_KEYS: [&str; 4] = ["p1", "p2", "c", "loc"];
 
 fn dim_of(e: &Entity) -> Option<&Dim> {
@@ -48,6 +49,7 @@ pub fn dim_measure(e: &Entity) -> f64 {
         "aligned" => dist(p1, p2),
         "radius" => dist(c, p1),
         "diameter" => 2.0 * dist(c, p1),
+        "jogged" => dist(c, p1),
         "angular" => angular_sweep(d).2,
         _ => 0.0,
     }
@@ -96,9 +98,47 @@ fn part(geo: Geo, role: Option<&str>) -> Entity {
     e
 }
 
-/// The entities a dimension draws as (lines, arcs, arrowheads as solid hatches and one text), in world coordinates,
-/// on layer 0 with colour by block, each marked with its `role`, then styled (dimstyle.js `styleDimParts`).
-pub fn dim_geometry(e: &Entity) -> Vec<Entity> {
+/// Was this dimension's text put somewhere by hand (a finite `tp`)? `hasTextPoint`.
+pub fn has_text_point(e: &Entity) -> Option<P2> {
+    let tp = e.get("tp")?;
+    let p = P2::new(tp.get("x")?.as_f64()?, tp.get("y")?.as_f64()?);
+    (p.x.is_finite() && p.y.is_finite()).then_some(p)
+}
+
+/// Where a linear or aligned dimension's extension lines meet its dimension line: `q1` on the first, `q2` on the
+/// second (`dimLinePoints`). Square to the dimension line, or slanted when the dimension has an obliquing angle
+/// `obl` (DIMEDIT Oblique: the angle of the extension lines from the X axis, radians).
+pub fn dim_line_points(e: &Entity) -> Option<(P2, P2)> {
+    let d = dim_of(e)?;
+    let (p1, p2, loc) = (d.p1?, d.p2?, d.loc?);
+    let r = if d.kind() == "aligned" { angle_of(p1, p2) } else { js::or(d.rot, 0.0) };
+    let u = p(r.jcos(), r.jsin());
+    if let Some(obl) = e.num("obl").filter(|v| v.is_finite())
+        && (obl - r).sin().abs() > 1e-6
+    {
+        let dv = p(obl.jcos(), obl.jsin());
+        let n = p(-u.y, u.x);
+        let den = dv.x * n.x + dv.y * n.y;
+        if den.abs() > 1e-12 {
+            let hit = |q: P2| {
+                let k = ((loc.x - q.x) * n.x + (loc.y - q.y) * n.y) / den;
+                p(q.x + dv.x * k, q.y + dv.y * k)
+            };
+            return Some((hit(p1), hit(p2)));
+        }
+    }
+    let d1 = (p1.x - loc.x) * u.x + (p1.y - loc.y) * u.y;
+    let d2 = (p2.x - loc.x) * u.x + (p2.y - loc.y) * u.y;
+    Some((p(loc.x + u.x * d1, loc.y + u.y * d1), p(loc.x + u.x * d2, loc.y + u.y * d2)))
+}
+
+/// JOGGED's transverse part: the angle of a jogged radius's jog (dimkinds.js `JOG_ANGLE`).
+pub const JOG_ANGLE: f64 = PI / 4.0;
+
+/// The raw parts a dimension draws as (lines, arcs, arrowheads as solid hatches and one text), in world coordinates,
+/// on layer 0 with colour by block, each marked with its `role`, **before** the per-dimension extras and the style
+/// (dims.js `dimRawParts`). DIMBREAK measures on these, so the part indices it records are these.
+pub(crate) fn dim_raw_parts(e: &Entity) -> Vec<Entity> {
     let Some(d) = dim_of(e) else { return Vec::new() };
     let st = style(d);
     let sc = st.or("scale", 1.0);
@@ -140,16 +180,13 @@ pub fn dim_geometry(e: &Entity) -> Vec<Entity> {
     };
     let s = dim_text(e);
     let tw = advance(&s) / 1000.0 * txt * FONT_EM;
+    let moved = has_text_point(e); // text put by hand: the lines and arcs stay whole, the text goes to `tp`
     let (p1o, p2o, co, loco) = (d.p1, d.p2, d.c, d.loc);
     match d.kind() {
         "linear" | "aligned" => {
-            let (Some(p1), Some(p2), Some(loc)) = (p1o, p2o, loco) else { return Vec::new() };
+            let (Some(p1), Some(p2), Some(_)) = (p1o, p2o, loco) else { return Vec::new() };
             let r = if d.kind() == "aligned" { angle_of(p1, p2) } else { js::or(d.rot, 0.0) };
-            let u = p(r.jcos(), r.jsin());
-            let d1 = (p1.x - loc.x) * u.x + (p1.y - loc.y) * u.y;
-            let d2 = (p2.x - loc.x) * u.x + (p2.y - loc.y) * u.y;
-            let q1 = p(loc.x + u.x * d1, loc.y + u.y * d1);
-            let q2 = p(loc.x + u.x * d2, loc.y + u.y * d2);
+            let Some((q1, q2)) = dim_line_points(e) else { return Vec::new() };
             for (pp, q, role) in [(p1, q1, "ext1"), (p2, q2, "ext2")] {
                 let l = dist(pp, q);
                 if l < 1e-12 {
@@ -174,7 +211,7 @@ pub fn dim_geometry(e: &Entity) -> Vec<Entity> {
             } else {
                 mid
             };
-            let fits = st.is("tad", 0.0) && len > tw + 2.0 * gap + if inside { 2.0 * asz } else { 0.0 };
+            let fits = moved.is_none() && st.is("tad", 0.0) && len > tw + 2.0 * gap + if inside { 2.0 * asz } else { 0.0 };
             if inside {
                 if fits {
                     line(&mut out, q1, polar(tm, a12 + PI, tw / 2.0 + gap), Some("dim1"));
@@ -202,36 +239,60 @@ pub fn dim_geometry(e: &Entity) -> Vec<Entity> {
             let (a0, a1, sweep) = angular_sweep(d);
             let rr = dist(c, loc);
             if rr < 1e-12 {
-                return style_dim_parts(e, out);
+                return out;
             }
-            out.push(part(Geo::Arc(Arc { cx: c.x, cy: c.y, r: rr, a0: norm_angle(a0), a1: norm_angle(a1) }), Some("dim")));
             for (ang, pp, role) in [(a0, nearest_on_ray(d, a0), "ext1"), (a1, nearest_on_ray(d, a1), "ext2")] {
                 let dp = dist(c, pp);
                 if rr > dp + 1e-9 {
                     line(&mut out, polar(c, ang, dp + exo), polar(c, ang, rr + exe), Some(role));
-                } else if rr < dp - 1e-9 && dp - exo > rr - exe {
-                    line(&mut out, polar(c, ang, dp - exo), polar(c, ang, js::max(0.0, rr - exe)), Some(role));
                 }
+            }
+            let len = rr * sweep;
+            let inside = len >= 2.0 * asz;
+            let m = a0 + sweep / 2.0;
+            let ta = readable(m - PI / 2.0);
+            // Where the text sits is the style's Angular text (`atxt`): 0 centred on the middle of the arc, which is
+            // broken round it, and outside when it does not fit there; 1 outside the arc (as before); 2 inside it. A
+            // style without `atxt` (older drawings) is 0.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let atxt = st.i("atxt") as i32;
+            let tdir = if st.b("tih") { 0.0 } else { ta };
+            let tang = m + PI / 2.0;
+            let half = (tdir - tang).jcos().abs() * tw / 2.0 + (tdir - tang).jsin().abs() * txt / 2.0 + gap;
+            let on_arc = moved.is_none() && atxt == 0 && inside && len >= 2.0 * half + 2.0 * asz && half < rr;
+            if on_arc {
+                let h = half / rr;
+                let arc = |b0: f64, b1: f64, role: &str| {
+                    part(Geo::Arc(Arc { cx: c.x, cy: c.y, r: rr, a0: norm_angle(b0), a1: norm_angle(b1) }), Some(role))
+                };
+                out.push(arc(a0, m - h, "dim1"));
+                out.push(arc(m + h, a1, "dim2"));
+            } else {
+                out.push(part(Geo::Arc(Arc { cx: c.x, cy: c.y, r: rr, a0: norm_angle(a0), a1: norm_angle(a1) }), Some("dim")));
             }
             let start = polar(c, a0, rr);
             let end = polar(c, a1, rr);
-            if rr * sweep >= 2.0 * asz {
+            if inside {
                 arrow(&mut out, start, a0 - PI / 2.0, "arrow1");
                 arrow(&mut out, end, a1 + PI / 2.0, "arrow2");
             } else {
                 arrow(&mut out, start, a0 + PI / 2.0, "arrow1");
                 arrow(&mut out, end, a1 - PI / 2.0, "arrow2");
             }
-            let m = a0 + sweep / 2.0;
-            let ta = readable(m - PI / 2.0);
             let outward = (ta + PI / 2.0 - m).jcos() > 0.0;
-            text(&mut out, polar(c, m, rr + gap), ta, "center", if outward { "bottom" } else { "top" }, &s);
+            if on_arc {
+                text(&mut out, polar(c, m, rr), ta, "center", "middle", &s);
+            } else if atxt == 2 && rr > gap {
+                text(&mut out, polar(c, m, rr - gap), ta, "center", if outward { "top" } else { "bottom" }, &s);
+            } else {
+                text(&mut out, polar(c, m, rr + gap), ta, "center", if outward { "bottom" } else { "top" }, &s);
+            }
         }
         "radius" | "diameter" => {
             let (Some(c), Some(p1), Some(loc)) = (co, p1o, loco) else { return Vec::new() };
             let r = dist(c, p1);
             if r < 1e-12 {
-                return style_dim_parts(e, out);
+                return out;
             }
             let dl = dist(c, loc);
             let u = if dl > 1e-12 { angle_of(c, loc) } else { angle_of(c, p1) };
@@ -260,8 +321,60 @@ pub fn dim_geometry(e: &Entity) -> Vec<Entity> {
                 text(&mut out, polar(c, ta + PI / 2.0, gap), ta, "center", "bottom", &s);
             }
         }
+        "jogged" => {
+            // dimkinds.js buildMore's `jogged`: the arrow on the curve, a run toward the shown centre, the jog, then
+            // the text at the end of the first run.
+            let (Some(c), Some(p1), Some(p2), Some(loc)) = (co, p1o, p2o, loco) else { return Vec::new() };
+            let r = dist(c, p1);
+            if r < 1e-12 {
+                return out;
+            }
+            let ua = angle_of(p1, c);
+            let u = p(ua.jcos(), ua.jsin());
+            let n = p(-u.y, u.x);
+            let rel = |q: P2| p(q.x - p1.x, q.y - p1.y);
+            let at = |l: f64, w: f64| p(p1.x + u.x * l + n.x * w, p1.y + u.y * l + n.y * w);
+            let d = rel(p2).x * n.x + rel(p2).y * n.y;
+            let t_o = rel(p2).x * u.x + rel(p2).y * u.y;
+            arrow(&mut out, p1, ua + PI, "arrow1");
+            let text_end = if d.abs() < 1e-9 * js::max(1.0, r) {
+                line(&mut out, p1, at(t_o, 0.0), Some("dim"));
+                js::max(t_o, 2.0 * asz)
+            } else {
+                let sh = d.abs() / JOG_ANGLE.jtan();
+                let lo = 2.0 * asz + sh / 2.0;
+                let hi = js::max(lo, t_o - sh / 2.0);
+                let tj = js::min(js::max(rel(loc).x * u.x + rel(loc).y * u.y, lo), hi);
+                let a = at(tj - sh / 2.0, 0.0);
+                let b = at(tj + sh / 2.0, d);
+                line(&mut out, p1, a, Some("dim"));
+                line(&mut out, a, b, Some("dim"));
+                line(&mut out, b, at(js::max(t_o, tj + sh / 2.0), d), Some("dim"));
+                tj - sh / 2.0
+            };
+            let ta = readable(ua);
+            text(&mut out, polar(at(text_end / 2.0, 0.0), ta + PI / 2.0, gap), ta, "center", "bottom", &s);
+        }
         _ => {}
     }
+    if let Some(tp) = moved
+        && let Some(tx) = out.iter_mut().find(|q| matches!(q.geo, Geo::Text(_)))
+        && let Geo::Text(t) = &mut tx.geo
+    {
+        // centred on the point it was put at; its angle stays the one the kind gave it
+        t.x = tp.x;
+        t.y = tp.y;
+        t.ha = Some("center".into());
+        t.va = Some("middle".into());
+    }
+    out
+}
+
+/// The entities a dimension draws as, in world coordinates, on layer 0 with colour by block, each marked with its
+/// `role`: the raw parts, the per-dimension extras (DIMBREAK's gaps) and then the style (dimstyle.js `styleDimParts`).
+pub fn dim_geometry(e: &Entity) -> Vec<Entity> {
+    let out = dim_raw_parts(e);
+    let out = crate::dimbreak::apply_breaks(e, out);
     style_dim_parts(e, out)
 }
 
@@ -332,4 +445,54 @@ pub fn angular_from_lines(l1: [f64; 4], l2: [f64; 4], loc: P2) -> Option<(P2, P2
 /// Read a style object (for the parity harness).
 pub fn style_of(st: Option<&Obj>) -> Obj {
     crate::dimstyle::full(st).0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn linear() -> Entity {
+        Entity::from_value(&json!({
+            "type": "dim", "layer": "0", "kind": "linear",
+            "p1": {"x": 0, "y": 0}, "p2": {"x": 100, "y": 0}, "loc": {"x": 50, "y": 20}, "rot": 0, "text": ""
+        }))
+    }
+    fn text_of(parts: &[Entity]) -> Option<(f64, f64, String, String)> {
+        for q in parts {
+            if let Geo::Text(t) = &q.geo {
+                return Some((t.x, t.y, t.ha.clone().unwrap_or_default(), t.va.clone().unwrap_or_default()));
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn the_line_points_are_square_to_the_dimension_line() {
+        let e = linear();
+        let (q1, q2) = dim_line_points(&e).unwrap();
+        assert!((q1.x - 0.0).abs() < 1e-12 && (q1.y - 20.0).abs() < 1e-12);
+        assert!((q2.x - 100.0).abs() < 1e-12 && (q2.y - 20.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_text_point_puts_the_text_there_and_leaves_the_lines_whole() {
+        let mut e = linear();
+        assert_eq!(has_text_point(&e), None);
+        let before = dim_text_point(&e).unwrap();
+        assert!((before.x - 50.0).abs() < 1e-9);
+        e.extra.insert("tp".into(), json!({ "x": 10, "y": 30 }));
+        let tp = has_text_point(&e).expect("a finite tp");
+        assert!((tp.x - 10.0).abs() < 1e-12 && (tp.y - 30.0).abs() < 1e-12);
+        let parts = dim_geometry(&e);
+        let (x, y, ha, va) = text_of(&parts).expect("the text");
+        assert!((x - 10.0).abs() < 1e-12 && (y - 30.0).abs() < 1e-12, "{x} {y}");
+        assert_eq!((ha.as_str(), va.as_str()), ("center", "middle"));
+        let p = dim_text_point(&e).expect("the text point");
+        assert!((p.x - 10.0).abs() < 1e-12 && (p.y - 30.0).abs() < 1e-12);
+        // the dimension line is drawn whole: the text is not cut into it
+        let dims: Vec<&str> = parts.iter().filter_map(|q| q.extra.get("role").and_then(|r| r.as_str())).collect();
+        assert!(dims.contains(&"dim"), "{dims:?}");
+        assert!(!dims.contains(&"dim1") && !dims.contains(&"dim2"));
+    }
 }
