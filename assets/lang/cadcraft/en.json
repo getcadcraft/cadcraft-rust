@@ -5110,5 +5110,8 @@
   "input.style.drafting.hint": "A ribbon laid out the way classic 2D drafting programs lay theirs (Home, Insert, Annotate, Parametric, View, Manage, Output, 3D) over CadCraft's command line and its familiar aliases. The middle button pans; a right click is Enter.",
   "input.style.ribbon.hint": "A ribbon of plain task tabs (Draw, Modify, Annotate, Parametric, Blocks, Sheets, View, 3D, Tools) with a File menu and quick buttons on the right. The command line stays.",
   "input.why.2d": "this works on the Model tab and the sheets: click the Model tab first",
-  "input.why.3d": "open the 3D tab first"
+  "input.why.3d": "open the 3D tab first",
+  "pagesetup.absent": "Page setups are not available here.",
+  "plotstyle.cmd.browser": "The plot style table editor opens in the app's page.",
+  "plotstyle.cmd.done": "Plot style tables closed. Choose one for a sheet in the Plot dialog."
 }
