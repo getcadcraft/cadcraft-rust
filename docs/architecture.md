@@ -16,6 +16,7 @@ Last reviewed 2026-10-27 · Change: web build allocator, wasm-opt pin, V8 trig i
 
 | Layer | Crates |
 |---|---|
+| L-1 | `serenity-sys` (`ports/serenity/serenity-sys`: SerenityOS's libc C ABI as raw `extern "C"` declarations — the one crate that may use `unsafe`; it exists because the `libc` crate has no SerenityOS support, and the Serenity target of `cc-platform` sits on it) |
 | L0 | `cc-geom`, `cc-clock` (the host's UTC offset per instant: jiff natively, `Date.getTimezoneOffset` on the web; writers take a `Zone` from the host) |
 | L1 | `cc-drawing` (display model), `cc-cad` (CadCraft's editable Doc, doc.js) |
 | L2 | `cc-cad-geom` (geom.js, dims, dimstyle, units, walk, font, leader, linetypes, hatch; `display` = Doc → `cc-drawing`) |
