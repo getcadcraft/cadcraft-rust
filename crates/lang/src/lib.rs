@@ -23,9 +23,9 @@
     clippy::cast_possible_wrap
 )]
 
-use std::cell::Cell;
+use core::cell::Cell;
+use core::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU8, Ordering};
 
 use serde_json::{Map, Value};
 
@@ -89,9 +89,17 @@ thread_local! {
     static PINNED: Cell<Option<Locale>> = const { Cell::new(None) };
 }
 
+fn pinned_get() -> Option<Locale> {
+    PINNED.with(Cell::get)
+}
+
+fn pinned_replace(v: Option<Locale>) -> Option<Locale> {
+    PINNED.with(|p| p.replace(v))
+}
+
 /// The language now (this thread's pinned one inside [`with`], else the process's).
 pub fn locale() -> Locale {
-    PINNED.with(Cell::get).unwrap_or_else(|| Locale::from_u8(GLOBAL.load(Ordering::Relaxed)))
+    pinned_get().unwrap_or_else(|| Locale::from_u8(GLOBAL.load(Ordering::Relaxed)))
 }
 
 /// Is the language Spanish?
@@ -101,17 +109,10 @@ pub fn is_es() -> bool {
 
 /// Speak `l` from now on (inside [`with`]: on this thread only).
 pub fn set(l: Locale) {
-    let pinned = PINNED.with(|p| {
-        if p.get().is_some() {
-            p.set(Some(l));
-            true
-        } else {
-            false
-        }
-    });
-    if !pinned {
-        GLOBAL.store(l.to_u8(), Ordering::Relaxed);
+    if pinned_replace(Some(l)).is_some() {
+        return;
     }
+    GLOBAL.store(l.to_u8(), Ordering::Relaxed);
 }
 
 /// Run `f` with this thread's language pinned to `l` (tests); the previous state comes back afterwards.
@@ -120,10 +121,10 @@ pub fn with<R>(l: Locale, f: impl FnOnce() -> R) -> R {
     impl Drop for Restore {
         fn drop(&mut self) {
             let v = self.0;
-            PINNED.with(|p| p.set(v));
+            pinned_replace(v);
         }
     }
-    let _restore = Restore(PINNED.with(|p| p.replace(Some(l))));
+    let _restore = Restore(pinned_replace(Some(l)));
     f()
 }
 

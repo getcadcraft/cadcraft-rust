@@ -31,7 +31,7 @@
     clippy::cast_possible_wrap
 )]
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
 pub mod dir;
 
 use std::cell::RefCell;
