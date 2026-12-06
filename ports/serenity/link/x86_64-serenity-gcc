@@ -1,0 +1,18 @@
+#!/bin/sh
+# rustc's linker driver for x86_64-serenity.
+#
+# clang does not know the `serenity` OS (that needs LLVM 24), so asking it for `--target=x86_64-serenity` makes it
+# fall back to the host g++. Instead we drive it as a known ELF triple with -nostdlib, and hand it the pieces the
+# target actually needs: Serenity's crt0.o, the sysroot's libc/libm/libpthread, and the loader path.
+ROOT="${SERENITY_ROOT:-$HOME/cadcraft-port/serenity}/Build/x86_64clang/Root"
+RT="${CADCRAFT_RT:-$HOME/cadcraft-port/cadcraft-rt}"
+UNWIND="${CADCRAFT_UNWIND:-$HOME/cadcraft-port/serenity-stubs/unwind.o}"
+CLANG="${SERENITY_CLANG:-/usr/lib/llvm-21/bin/clang++}"
+exec "$CLANG" \
+     --target=x86_64-linux-gnu --sysroot="$ROOT" \
+     -nostdlib -fuse-ld=lld --ld-path=/usr/lib/llvm-21/bin/ld.lld \
+     "$ROOT/usr/lib/crt0.o" \
+     "$UNWIND" \
+     -Wl,--dynamic-linker=/usr/lib/Loader.so \
+     -Wl,--no-as-needed -lm -lpthread -ldl -lc \
+     "$@"

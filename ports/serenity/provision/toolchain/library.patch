@@ -1,0 +1,643 @@
+diff -ruN a/library/backtrace/Cargo.toml b/library/backtrace/Cargo.toml
+--- a/library/backtrace/Cargo.toml
++++ b/library/backtrace/Cargo.toml
+@@ -45,7 +45,7 @@
+ miniz_oxide = { version = "0.8", default-features = false }
+ ruzstd = { version = "0.8.1", default-features = false, optional = true }
+ addr2line = { version = "0.25.0", default-features = false }
+-libc = { version = "0.2.156", default-features = false }
++libc = { version = "1.0.0-alpha.5", default-features = false }
+ 
+ [target.'cfg(not(all(windows, target_env = "msvc", not(target_vendor = "uwp"))))'.dependencies.object]
+ version = "0.37.0"
+diff -ruN a/library/Cargo.toml b/library/Cargo.toml
+--- a/library/Cargo.toml
++++ b/library/Cargo.toml
+@@ -81,6 +81,7 @@
+ ]
+ 
+ [patch.crates-io]
++libc = { git = "https://github.com/ADKaster/rust-libc", rev = "29368b4dc5f31d84fbbb9382fe2cbf5c4979e78c" }
+ # See comments in `library/rustc-std-workspace-core/README.md` for what's going on here
+ rustc-std-workspace-core = { path = 'rustc-std-workspace-core' }
+ rustc-std-workspace-alloc = { path = 'rustc-std-workspace-alloc' }
+diff -ruN a/library/panic_abort/Cargo.toml b/library/panic_abort/Cargo.toml
+--- a/library/panic_abort/Cargo.toml
++++ b/library/panic_abort/Cargo.toml
+@@ -16,4 +16,4 @@
+ core = { path = "../rustc-std-workspace-core", package = "rustc-std-workspace-core" }
+ 
+ [target.'cfg(target_os = "android")'.dependencies]
+-libc = { version = "0.2", default-features = false }
++libc = { version = "1.0.0-alpha.5", default-features = false }
+diff -ruN a/library/panic_unwind/Cargo.toml b/library/panic_unwind/Cargo.toml
+--- a/library/panic_unwind/Cargo.toml
++++ b/library/panic_unwind/Cargo.toml
+@@ -17,7 +17,7 @@
+ unwind = { path = "../unwind" }
+ 
+ [target.'cfg(not(all(windows, target_env = "msvc")))'.dependencies]
+-libc = { version = "0.2", default-features = false }
++libc = { version = "1.0.0-alpha.5", default-features = false }
+ 
+ [lints.cargo]
+ unused_dependencies = "allow"
+diff -ruN a/library/std/build.rs b/library/std/build.rs
+--- a/library/std/build.rs
++++ b/library/std/build.rs
+@@ -58,6 +58,7 @@
+         || target_os == "nuttx"
+         || target_os == "cygwin"
+         || target_os == "vexos"
++        || target_os == "serenity"
+ 
+         // See src/bootstrap/src/core/build_steps/synthetic_targets.rs
+         || env::var("RUSTC_BOOTSTRAP_SYNTHETIC_TARGET").is_ok()
+diff -ruN a/library/std/Cargo.toml b/library/std/Cargo.toml
+--- a/library/std/Cargo.toml
++++ b/library/std/Cargo.toml
+@@ -33,7 +33,7 @@
+ addr2line = { version = "0.27.0", optional = true, default-features = false }
+ 
+ [target.'cfg(not(all(windows, target_env = "msvc")))'.dependencies]
+-libc = { version = "0.2.191", default-features = false, features = [
++libc = { version = "1.0.0-alpha.5", default-features = false, features = [
+     'rustc-dep-of-std',
+ ], public = true }
+ 
+diff -ruN a/library/std/src/os/mod.rs b/library/std/src/os/mod.rs
+--- a/library/std/src/os/mod.rs
++++ b/library/std/src/os/mod.rs
+@@ -131,6 +131,8 @@
+ pub mod redox;
+ #[cfg(target_os = "rtems")]
+ pub mod rtems;
++#[cfg(target_os = "serenity")]
++pub mod serenity;
+ #[cfg(target_os = "solaris")]
+ pub mod solaris;
+ #[cfg(target_os = "solid_asp3")]
+diff -ruN a/library/std/src/os/serenity/fs.rs b/library/std/src/os/serenity/fs.rs
+--- a/library/std/src/os/serenity/fs.rs
++++ b/library/std/src/os/serenity/fs.rs
+@@ -0,0 +1,95 @@
++#![stable(feature = "metadata_ext", since = "1.1.0")]
++
++use crate::fs::Metadata;
++use crate::sys::AsInner;
++
++/// OS-specific extensions to [`fs::Metadata`].
++///
++/// [`fs::Metadata`]: crate::fs::Metadata
++#[stable(feature = "metadata_ext", since = "1.1.0")]
++pub trait MetadataExt {
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_dev(&self) -> u64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_ino(&self) -> u64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_mode(&self) -> u32;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_nlink(&self) -> u64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_uid(&self) -> u32;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_gid(&self) -> u32;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_rdev(&self) -> u64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_size(&self) -> u64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_atime(&self) -> i64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_atime_nsec(&self) -> i64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_mtime(&self) -> i64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_mtime_nsec(&self) -> i64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_ctime(&self) -> i64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_ctime_nsec(&self) -> i64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_blksize(&self) -> u64;
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_blocks(&self) -> u64;
++}
++
++#[stable(feature = "metadata_ext", since = "1.1.0")]
++impl MetadataExt for Metadata {
++    fn st_dev(&self) -> u64 {
++        self.as_inner().as_inner().st_dev as u64
++    }
++    fn st_ino(&self) -> u64 {
++        self.as_inner().as_inner().st_ino as u64
++    }
++    fn st_mode(&self) -> u32 {
++        self.as_inner().as_inner().st_mode as u32
++    }
++    fn st_nlink(&self) -> u64 {
++        self.as_inner().as_inner().st_nlink as u64
++    }
++    fn st_uid(&self) -> u32 {
++        self.as_inner().as_inner().st_uid as u32
++    }
++    fn st_gid(&self) -> u32 {
++        self.as_inner().as_inner().st_gid as u32
++    }
++    fn st_rdev(&self) -> u64 {
++        self.as_inner().as_inner().st_rdev as u64
++    }
++    fn st_size(&self) -> u64 {
++        self.as_inner().as_inner().st_size as u64
++    }
++    fn st_atime(&self) -> i64 {
++        self.as_inner().as_inner().st_atim.tv_sec as i64
++    }
++    fn st_atime_nsec(&self) -> i64 {
++        self.as_inner().as_inner().st_atim.tv_nsec as i64
++    }
++    fn st_mtime(&self) -> i64 {
++        self.as_inner().as_inner().st_mtim.tv_sec as i64
++    }
++    fn st_mtime_nsec(&self) -> i64 {
++        self.as_inner().as_inner().st_mtim.tv_nsec as i64
++    }
++    fn st_ctime(&self) -> i64 {
++        self.as_inner().as_inner().st_ctim.tv_sec as i64
++    }
++    fn st_ctime_nsec(&self) -> i64 {
++        self.as_inner().as_inner().st_ctim.tv_nsec as i64
++    }
++    fn st_blksize(&self) -> u64 {
++        self.as_inner().as_inner().st_blksize as u64
++    }
++    fn st_blocks(&self) -> u64 {
++        self.as_inner().as_inner().st_blocks as u64
++    }
++}
+diff -ruN a/library/std/src/os/serenity/mod.rs b/library/std/src/os/serenity/mod.rs
+--- a/library/std/src/os/serenity/mod.rs
++++ b/library/std/src/os/serenity/mod.rs
+@@ -0,0 +1,7 @@
++//! Serenity-specific definitions.
++
++#![stable(feature = "raw_ext", since = "1.1.0")]
++#![forbid(unsafe_op_in_unsafe_fn)]
++
++pub mod fs;
++pub mod raw;
+diff -ruN a/library/std/src/os/serenity/raw.rs b/library/std/src/os/serenity/raw.rs
+--- a/library/std/src/os/serenity/raw.rs
++++ b/library/std/src/os/serenity/raw.rs
+@@ -0,0 +1,15 @@
++#![stable(feature = "raw_ext", since = "1.1.0")]
++#![deprecated(
++    since = "1.8.0",
++    note = "these type aliases are no longer supported by \
++            the standard library, the `libc` crate on \
++            crates.io should be used instead for the correct \
++            definitions"
++)]
++#![allow(deprecated)]
++
++#[stable(feature = "pthread_t", since = "1.8.0")]
++pub type pthread_t = i32;
++
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub use libc::{blkcnt_t, blksize_t, dev_t, ino_t, mode_t, nlink_t, off_t, time_t};
+diff -ruN a/library/std/src/os/unix/mod.rs b/library/std/src/os/unix/mod.rs
+--- a/library/std/src/os/unix/mod.rs
++++ b/library/std/src/os/unix/mod.rs
+@@ -80,6 +80,8 @@
+     pub use crate::os::redox::*;
+     #[cfg(target_os = "rtems")]
+     pub use crate::os::rtems::*;
++    #[cfg(target_os = "serenity")]
++    pub use crate::os::serenity::*;
+     #[cfg(target_os = "solaris")]
+     pub use crate::os::solaris::*;
+     #[cfg(target_os = "vita")]
+diff -ruN a/library/std/src/sys/args/unix.rs b/library/std/src/sys/args/unix.rs
+--- a/library/std/src/sys/args/unix.rs
++++ b/library/std/src/sys/args/unix.rs
+@@ -85,6 +85,7 @@
+     target_os = "hurd",
+     target_os = "rtems",
+     target_os = "nuttx",
++    target_os = "serenity",
+ ))]
+ mod imp {
+     use crate::ffi::c_char;
+diff -ruN a/library/std/src/sys/fd/unix.rs b/library/std/src/sys/fd/unix.rs
+--- a/library/std/src/sys/fd/unix.rs
++++ b/library/std/src/sys/fd/unix.rs
+@@ -91,6 +91,7 @@
+     target_os = "openbsd",
+     target_vendor = "apple",
+     target_os = "cygwin",
++    target_os = "serenity",
+ ))]
+ const fn max_iov() -> usize {
+     libc::IOV_MAX as usize
+@@ -123,6 +124,7 @@
+     target_os = "vita",
+     target_vendor = "apple",
+     target_os = "cygwin",
++    target_os = "serenity",
+ )))]
+ const fn max_iov() -> usize {
+     16 // The minimum value required by POSIX.
+@@ -247,6 +249,7 @@
+         target_os = "netbsd",
+         target_os = "openbsd", // OpenBSD 2.7
+         all(target_os = "macos", target_arch = "aarch64"),
++        target_os = "serenity",
+     ))]
+     pub fn read_vectored_at(&self, bufs: &mut [IoSliceMut<'_>], offset: u64) -> io::Result<usize> {
+         let ret = cvt(unsafe {
+@@ -273,6 +276,7 @@
+         target_os = "netbsd",
+         target_os = "openbsd",
+         target_vendor = "apple",
++        target_os = "serenity",
+     )))]
+     pub fn read_vectored_at(&self, bufs: &mut [IoSliceMut<'_>], offset: u64) -> io::Result<usize> {
+         io::default_read_vectored(|b| self.read_at(b, offset), bufs)
+@@ -443,6 +447,7 @@
+         target_os = "netbsd",
+         target_os = "openbsd", // OpenBSD 2.7
+         all(target_os = "macos", target_arch = "aarch64"),
++        target_os = "serenity",
+     ))]
+     pub fn write_vectored_at(&self, bufs: &[IoSlice<'_>], offset: u64) -> io::Result<usize> {
+         let ret = cvt(unsafe {
+@@ -469,6 +474,7 @@
+         target_os = "netbsd",
+         target_os = "openbsd",
+         target_vendor = "apple",
++        target_os = "serenity",
+     )))]
+     pub fn write_vectored_at(&self, bufs: &[IoSlice<'_>], offset: u64) -> io::Result<usize> {
+         io::default_write_vectored(|b| self.write_at(b, offset), bufs)
+diff -ruN a/library/std/src/sys/fs/unix.rs b/library/std/src/sys/fs/unix.rs
+--- a/library/std/src/sys/fs/unix.rs
++++ b/library/std/src/sys/fs/unix.rs
+@@ -315,7 +315,12 @@
+ }
+ 
+ fn get_path_from_fd(fd: c_int) -> Option<PathBuf> {
+-    #[cfg(any(target_os = "linux", target_os = "illumos", target_os = "solaris"))]
++    #[cfg(any(
++        target_os = "linux",
++        target_os = "illumos",
++        target_os = "solaris",
++        target_os = "serenity"
++    ))]
+     fn get_path(fd: c_int) -> Option<PathBuf> {
+         let mut p = PathBuf::from("/proc/self/fd");
+         p.push(&fd.to_string());
+@@ -382,6 +387,7 @@
+         target_os = "netbsd",
+         target_os = "illumos",
+         target_os = "solaris",
++        target_os = "serenity",
+         target_vendor = "apple",
+     )))]
+     fn get_path(_fd: c_int) -> Option<PathBuf> {
+@@ -563,7 +569,8 @@
+     target_os = "qnx",
+     target_os = "aix",
+     target_os = "wasi",
+-    target_os = "l4re"
++    target_os = "l4re",
++    target_os = "serenity"
+ )))]
+ impl FileAttr {
+     #[cfg(not(any(
+@@ -689,7 +696,13 @@
+     }
+ }
+ 
+-#[cfg(any(target_os = "nto", target_os = "qnx", target_os = "wasi", target_os = "l4re"))]
++#[cfg(any(
++    target_os = "nto",
++    target_os = "qnx",
++    target_os = "wasi",
++    target_os = "l4re",
++    target_os = "serenity"
++))]
+ impl FileAttr {
+     pub fn modified(&self) -> io::Result<SystemTime> {
+         SystemTime::new(self.stat.st_mtim.tv_sec, self.stat.st_mtim.tv_nsec.into())
+@@ -1087,6 +1100,7 @@
+             target_os = "qnx",
+             target_os = "vita",
+             target_os = "l4re",
++            target_os = "serenity",
+         )))]
+         match self.entry.d_type {
+             libc::DT_CHR => return Ok(FileType { mode: libc::S_IFCHR }),
+@@ -1337,6 +1351,7 @@
+                 target_os = "haiku",
+                 target_os = "android",
+                 target_os = "redox",
++                target_os = "serenity",
+                 target_vendor = "apple",
+             ) => {
+                 cvt(unsafe { libc::flock(self.as_raw_fd(), libc::LOCK_EX) })?;
+@@ -1361,6 +1376,7 @@
+                 target_os = "haiku",
+                 target_os = "android",
+                 target_os = "redox",
++                target_os = "serenity",
+                 target_vendor = "apple",
+             ) => {
+                 cvt(unsafe { libc::flock(self.as_raw_fd(), libc::LOCK_SH) })?;
+@@ -1385,6 +1401,7 @@
+                 target_os = "haiku",
+                 target_os = "android",
+                 target_os = "redox",
++                target_os = "serenity",
+                 target_vendor = "apple",
+             ) => {
+                 let result =
+@@ -1421,6 +1438,7 @@
+                 target_os = "haiku",
+                 target_os = "android",
+                 target_os = "redox",
++                target_os = "serenity",
+                 target_vendor = "apple",
+             ) => {
+                 let result =
+@@ -1457,6 +1475,7 @@
+                 target_os = "haiku",
+                 target_os = "android",
+                 target_os = "redox",
++                target_os = "serenity",
+                 target_vendor = "apple",
+             ) => {
+                 cvt(unsafe { libc::flock(self.as_raw_fd(), libc::LOCK_UN) })?;
+@@ -2000,7 +2019,8 @@
+         target_os = "netbsd",
+         target_os = "dragonfly",
+         target_os = "nto",
+-        target_os = "qnx"
++        target_os = "qnx",
++        target_os = "serenity",
+     ))]
+     {
+         res = cvt_r(|| unsafe {
+diff -ruN a/library/std/src/sys/io/error/unix.rs b/library/std/src/sys/io/error/unix.rs
+--- a/library/std/src/sys/io/error/unix.rs
++++ b/library/std/src/sys/io/error/unix.rs
+@@ -17,6 +17,7 @@
+             target_os = "fuchsia",
+             target_os = "l4re",
+             target_os = "hurd",
++            target_os = "serenity",
+             target_os = "teeos",
+         ),
+         link_name = "__errno_location"
+diff -ruN a/library/std/src/sys/pal/unix/stack_overflow/handler_signal.rs b/library/std/src/sys/pal/unix/stack_overflow/handler_signal.rs
+--- a/library/std/src/sys/pal/unix/stack_overflow/handler_signal.rs
++++ b/library/std/src/sys/pal/unix/stack_overflow/handler_signal.rs
+@@ -156,6 +156,7 @@
+         target_os = "netbsd",
+         target_os = "linux",
+         target_os = "dragonfly",
++        target_os = "serenity",
+     ))]
+     let flags = MAP_PRIVATE | MAP_ANON | libc::MAP_STACK;
+     #[cfg(not(any(
+@@ -163,6 +164,7 @@
+         target_os = "netbsd",
+         target_os = "linux",
+         target_os = "dragonfly",
++        target_os = "serenity",
+     )))]
+     let flags = MAP_PRIVATE | MAP_ANON;
+ 
+@@ -330,6 +332,17 @@
+     Some(stack_ptr.with_addr(stackaddr))
+ }
+ 
++#[cfg(target_os = "serenity")]
++fn get_stack_start() -> Option<*mut libc::c_void> {
++    let mut user_stack_base: *mut libc::c_void = crate::ptr::null_mut();
++    let mut user_stack_size: libc::size_t = 0;
++    // SAFETY:
++    // The pointers are valid for writing a `*mut libc::c_void` and a `size_t`.
++    assert_eq!(unsafe { libc::get_stack_bounds(&mut user_stack_base, &mut user_stack_size) }, 0);
++
++    Some(user_stack_base)
++}
++
+ #[cfg(any(
+     target_os = "android",
+     target_os = "freebsd",
+@@ -422,7 +435,7 @@
+         // The FreeBSD code cannot be checked on non-BSDs.
+         #[cfg(target_os = "freebsd")]
+         install_main_guard_freebsd(page_size)
+-    } else if cfg!(any(target_os = "netbsd", target_os = "openbsd")) {
++    } else if cfg!(any(target_os = "netbsd", target_os = "openbsd", target_os = "serenity")) {
+         install_main_guard_bsds(page_size)
+     } else {
+         // SAFETY: guaranteed by caller.
+@@ -493,7 +506,7 @@
+     }
+     // OpenBSD stack already includes a guard page, and stack is
+     // immutable.
+-    // NetBSD stack includes the guard page.
++    // NetBSD and SerenityOS stack includes the guard page.
+     //
+     // We'll just note where we expect rlimit to start
+     // faulting, so our handler can report "stack overflow", and
+@@ -554,6 +567,7 @@
+     target_os = "openbsd",
+     target_os = "solaris",
+     target_os = "illumos",
++    target_os = "serenity",
+ ))]
+ fn current_guard() -> Option<Range<usize>> {
+     let stackptr = get_stack_start()?;
+diff -ruN a/library/std/src/sys/pal/unix/stack_overflow/mod.rs b/library/std/src/sys/pal/unix/stack_overflow/mod.rs
+--- a/library/std/src/sys/pal/unix/stack_overflow/mod.rs
++++ b/library/std/src/sys/pal/unix/stack_overflow/mod.rs
+@@ -19,6 +19,7 @@
+         target_os = "openbsd",
+         target_os = "solaris",
+         target_os = "illumos",
++        target_os = "serenity",
+     ) => {
+         mod handler_signal;
+         mod thread_info;
+diff -ruN a/library/std/src/sys/paths/unix.rs b/library/std/src/sys/paths/unix.rs
+--- a/library/std/src/sys/paths/unix.rs
++++ b/library/std/src/sys/paths/unix.rs
+@@ -269,7 +269,8 @@
+     target_os = "hurd",
+     target_os = "android",
+     target_os = "nuttx",
+-    target_os = "emscripten"
++    target_os = "emscripten",
++    target_os = "serenity",
+ ))]
+ pub fn current_exe() -> io::Result<PathBuf> {
+     match crate::fs::read_link("/proc/self/exe") {
+diff -ruN a/library/std/src/sys/pipe/unix.rs b/library/std/src/sys/pipe/unix.rs
+--- a/library/std/src/sys/pipe/unix.rs
++++ b/library/std/src/sys/pipe/unix.rs
+@@ -22,7 +22,8 @@
+             target_os = "netbsd",
+             target_os = "openbsd",
+             target_os = "cygwin",
+-            target_os = "redox"
++            target_os = "redox",
++            target_os = "serenity",
+         ) => unsafe {
+             cvt(libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC))?;
+             Ok((Pipe::from_raw_fd(fds[0]), Pipe::from_raw_fd(fds[1])))
+diff -ruN a/library/std/src/sys/process/unix/unix.rs b/library/std/src/sys/process/unix/unix.rs
+--- a/library/std/src/sys/process/unix/unix.rs
++++ b/library/std/src/sys/process/unix/unix.rs
+@@ -410,7 +410,7 @@
+             *sys::env::environ() = envp.as_ptr();
+         }
+ 
+-        libc::execvp(self.get_program_cstr().as_ptr(), self.get_argv().as_ptr());
++        libc::execvp(self.get_program_cstr().as_ptr(), self.get_argv().as_ptr().cast());
+         Err(io::Error::last_os_error())
+     }
+ 
+@@ -1235,6 +1235,7 @@
+             target_os = "openbsd",
+             target_os = "dragonfly",
+             target_vendor = "apple",
++            target_os = "serenity",
+         ))]
+         libc::SIGINFO => "SIGINFO",
+         #[cfg(target_os = "hurd")]
+diff -ruN a/library/std/src/sys/random/mod.rs b/library/std/src/sys/random/mod.rs
+--- a/library/std/src/sys/random/mod.rs
++++ b/library/std/src/sys/random/mod.rs
+@@ -21,6 +21,7 @@
+         target_os = "netbsd",
+         target_os = "openbsd",
+         target_os = "rtems",
++        target_os = "serenity",
+         target_os = "solaris",
+         target_os = "vita",
+         target_os = "nuttx",
+diff -ruN a/library/std/src/sys/thread/mod.rs b/library/std/src/sys/thread/mod.rs
+--- a/library/std/src/sys/thread/mod.rs
++++ b/library/std/src/sys/thread/mod.rs
+@@ -73,6 +73,7 @@
+             target_os = "wasi",
+             target_vendor = "apple",
+             target_os = "fuchsia",
++            target_os = "serenity",
+         ))]
+         pub use unix::sleep_until;
+         pub use unix::{
+@@ -150,6 +151,7 @@
+     target_os = "motor",
+     target_os = "vexos",
+     target_os = "fuchsia",
++    target_os = "serenity",
+ )))]
+ pub fn sleep_until(deadline: crate::time::Instant) {
+     use crate::time::Instant;
+diff -ruN a/library/std/src/sys/thread/unix.rs b/library/std/src/sys/thread/unix.rs
+--- a/library/std/src/sys/thread/unix.rs
++++ b/library/std/src/sys/thread/unix.rs
+@@ -165,6 +165,7 @@
+             target_vendor = "apple",
+             target_os = "cygwin",
+             target_os = "redox",
++            target_os = "serenity",
+             target_os = "wasi",
+         ) => {
+             #[allow(unused_assignments)]
+@@ -367,7 +368,7 @@
+             let id: libc::pid_t = unsafe { gettid() };
+             Some(id as u64)
+         }
+-        any(target_os = "nto", target_os = "qnx") => {
++        any(target_os = "nto", target_os = "qnx", target_os = "serenity") => {
+             // SAFETY: FFI call with no preconditions.
+             let id: libc::pid_t = unsafe { libc::gettid() };
+             Some(id as u64)
+@@ -445,7 +446,8 @@
+     target_os = "freebsd",
+     target_os = "dragonfly",
+     target_os = "nuttx",
+-    target_os = "cygwin"
++    target_os = "cygwin",
++    target_os = "serenity",
+ ))]
+ pub fn set_name(name: &CStr) {
+     unsafe {
+@@ -565,6 +567,7 @@
+             target_os = "hurd",
+             target_os = "vxworks",
+             target_os = "wasi",
++            target_os = "serenity",
+         ) => {
+             // POSIX specifies that `nanosleep` uses CLOCK_REALTIME, but is not
+             // affected by clock adjustments. The timing of `sleep` however should
+@@ -668,6 +671,7 @@
+     target_os = "hurd",
+     target_os = "vxworks",
+     target_os = "wasi",
++    target_os = "serenity",
+ ))]
+ pub fn sleep_until(deadline: crate::time::Instant) {
+     use crate::time::Instant;
+diff -ruN a/library/std/src/sys/thread_local/mod.rs b/library/std/src/sys/thread_local/mod.rs
+--- a/library/std/src/sys/thread_local/mod.rs
++++ b/library/std/src/sys/thread_local/mod.rs
+@@ -77,7 +77,8 @@
+             target_os = "redox",
+             target_os = "hurd",
+             target_os = "netbsd",
+-            target_os = "dragonfly"
++            target_os = "dragonfly",
++            target_os = "serenity",
+         ) => {
+             mod linux_like;
+             mod list;
+diff -ruN a/library/std_detect/Cargo.toml b/library/std_detect/Cargo.toml
+--- a/library/std_detect/Cargo.toml
++++ b/library/std_detect/Cargo.toml
+@@ -20,7 +20,7 @@
+ alloc = { version = "1.0.0", package = 'rustc-std-workspace-alloc' }
+ 
+ [target.'cfg(not(windows))'.dependencies]
+-libc = { version = "0.2.0", default-features = false }
++libc = { version = "1.0.0-alpha.5", default-features = false }
+ 
+ [features]
+ std_detect_env_override = []
+diff -ruN a/library/test/Cargo.toml b/library/test/Cargo.toml
+--- a/library/test/Cargo.toml
++++ b/library/test/Cargo.toml
+@@ -11,4 +11,4 @@
+ core = { path = "../core", public = true }
+ 
+ [target.'cfg(not(all(windows, target_env = "msvc")))'.dependencies]
+-libc = { version = "0.2.150", default-features = false }
++libc = { version = "1.0.0-alpha.5", default-features = false }
+diff -ruN a/library/unwind/Cargo.toml b/library/unwind/Cargo.toml
+--- a/library/unwind/Cargo.toml
++++ b/library/unwind/Cargo.toml
+@@ -14,7 +14,7 @@
+ core = { path = "../rustc-std-workspace-core", package = "rustc-std-workspace-core" }
+ 
+ [target.'cfg(not(all(windows, target_env = "msvc")))'.dependencies]
+-libc = { version = "0.2.140", features = ['rustc-dep-of-std'], default-features = false }
++libc = { version = "1.0.0-alpha.5", features = ['rustc-dep-of-std'], default-features = false }
+ 
+ [target.'cfg(target_os = "xous")'.dependencies]
+ unwinding = { version = "0.2.7", features = ['rustc-dep-of-std', 'unwinder', 'fde-custom'], default-features = false }

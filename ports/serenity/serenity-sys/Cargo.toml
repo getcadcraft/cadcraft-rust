@@ -1,0 +1,30 @@
+[package]
+name = "serenity-sys"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
+description = "Raw FFI bindings for the SerenityOS libc (x86_64). The libc crate has no SerenityOS support (rust-lang/libc#5681); this crate is that gap filled, ABI-checked against SerenityOS's own headers."
+
+# Below L0: this crate is the C ABI everything else stands on (cc-platform, the tree's own L0, depends on it), so it
+# declares a layer lower than any other. `cargo xtask layers` requires each dependency to be *strictly* lower.
+[package.metadata.layer]
+layer = -1
+
+# This crate is the one place in the tree that may use `unsafe`: raw libc bindings. It is a
+# workspace member but deliberately does NOT set `[lints] workspace = true`, because the
+# workspace's `unsafe_code = "forbid"` is opt-in per crate and everything above this layer
+# (`cc-platform`, the engine, the apps) stays unsafe-free.
+
+[lib]
+# Pure `extern "C"` declarations with no code of their own: there is nothing to test, and building the crate as a test
+# harness on the host makes its `open` declaration collide with the standard library's runtime `open` symbol.
+test = false
+doctest = false
+
+[dependencies]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "allow"

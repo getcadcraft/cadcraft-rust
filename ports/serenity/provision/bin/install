@@ -1,0 +1,10 @@
+#!/bin/sh
+# install — a pass-through for `Toolchain/BuildJakt.sh`, which copies Serenity's headers into Root/usr/include.
+#
+# This sysroot links Root/usr/include/Kernel to the source tree's Kernel/ (build-os.sh's install does that), so a
+# header is the same inode as its "copy": GNU install then exits 1 with "are the same file", and jakt's build
+# stops. Skip exactly those; everything else is the real install(1).
+if [ "$#" -eq 2 ] && [ -e "$1" ] && [ -e "$2" ] && [ "$(readlink -f "$1")" = "$(readlink -f "$2")" ]; then
+    exit 0
+fi
+exec /usr/bin/install "$@"
