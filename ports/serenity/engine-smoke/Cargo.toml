@@ -1,0 +1,19 @@
+[package]
+name = "engine-smoke"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The headless CadCraft engine as a SerenityOS static library: a C entry point over cc-io-dwg's read_dwg, so the converted crates can be linked by a SerenityOS program (C++ or Rust) without any of the UI."
+
+# Standalone: this is a target artifact, not part of the product workspace.
+[workspace]
+
+[lib]
+name = "cadcraft_engine"
+crate-type = ["staticlib"]
+
+[dependencies]
+cc-io-dwg = { path = "../../../crates/io-dwg" }
+cc-platform = { path = "../../../crates/platform" }
+cc-geom = { path = "../../../crates/geom" }
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }

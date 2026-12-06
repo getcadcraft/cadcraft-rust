@@ -1,0 +1,35 @@
+[package]
+name = "cadcraft-serenity"
+description = "CadCraft on SerenityOS: one LibGUI window showing a drawing, rasterised on the CPU (rung 2 of the port)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 7
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "cadcraft-serenity"
+path = "src/main.rs"
+
+[dependencies]
+cc-serenity-gui.workspace = true
+cc-ribbon.workspace = true
+cc-render.workspace = true
+cc-drawing.workspace = true
+cc-cad.workspace = true
+cc-cad-geom.workspace = true
+cc-gcons.workspace = true
+cc-io-cad.workspace = true
+cc-io-dwg.workspace = true
+cc-engine.workspace = true
+cc-lang.workspace = true
+cc-geom.workspace = true
+serde_json.workspace = true

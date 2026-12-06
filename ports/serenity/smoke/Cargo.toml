@@ -1,0 +1,15 @@
+[package]
+name = "serenity-smoke"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Standalone: this is a target-only probe, not part of the product workspace.
+[workspace]
+
+[[bin]]
+name = "serenity-smoke"
+path = "src/main.rs"
+
+[dependencies]
+serenity-sys = { path = "../serenity-sys" }

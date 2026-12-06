@@ -1,0 +1,33 @@
+[package]
+name = "cc-serenity-gui"
+description = "CadCraft L6: the SerenityOS frontend — the CPU raster (geometry -> pixels) and the C ABI to the LibGUI window shim (ports/serenity/gui-shim)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 6
+
+# Every crate in the tree inherits the workspace lints, whose `unsafe_code = "forbid"` cannot be overridden.
+# This crate needs `unsafe` for exactly one thing — the C ABI to the LibGUI shim — so it declares the same
+# deny list itself and lets `src/ffi.rs` (target-only) upgrade to `allow`, the way `serenity-sys` does.
+[lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "allow"
+
+[lints.clippy]
+dbg_macro = "deny"
+
+# `std` exists for x86_64-serenity now (SER26/SER30 built it), so this crate uses it; the wgpu renderers of
+# cc-render are not built for the target (its `gpu` feature stays off).
+[dependencies]
+cc-drawing.workspace = true
+cc-render.workspace = true
+# one function: `geom::viewport_matrix`, so a sheet here and a plotted sheet transform the model the same way
+cc-cad-geom.workspace = true
