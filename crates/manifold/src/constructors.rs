@@ -9,7 +9,7 @@
 //! that the result stays under the crate's vertex / triangle caps; past them the result is an empty Manifold with
 //! `ResultTooLarge`.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::Status;
 use crate::csg::Manifold;
 use crate::halfedge::next3;

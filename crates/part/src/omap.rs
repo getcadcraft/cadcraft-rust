@@ -1,5 +1,6 @@
 //! A string-keyed map that keeps JS `Map` insertion order: `set` on an existing key replaces the value in place.
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]

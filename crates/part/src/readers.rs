@@ -4,6 +4,7 @@
 //! rib.js (`readRib`) and threads.js (`readThread`, `readHoleThread`). Every reader returns a clean copy or the
 //! message; each check comes in the JS's order, so the first problem found is the one named.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;

@@ -9,7 +9,7 @@
 //! `(0, 0, 0, 1)`, so `m1 * Mat4(m2)` multiplies through the zeros and the one (a `-0` entry can become `+0`, as in
 //! the C++).
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use crate::linalg::{V3, V4, v3};
 
 /// `mat3`: three columns.

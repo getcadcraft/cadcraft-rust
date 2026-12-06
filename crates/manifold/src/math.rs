@@ -13,7 +13,7 @@
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 // the fdlibm constants as written there; `x - x` is how it makes a NaN
 #![allow(clippy::excessive_precision, clippy::approx_constant, clippy::eq_op)]
-
+#[allow(unused_imports)]
 /// math.h `acos`.
 pub(crate) fn acos(x: f64) -> f64 {
     const PIO2_HI: f64 = 1.570_796_326_794_896_558_00e+00;

@@ -8,6 +8,7 @@
 //! Reading: helpers that ask a `serde_json::Value` the questions model.js asks of parsed JSON (`Number.isInteger`,
 //! `isNum`, `isPt`, truthiness).
 
+#[allow(unused_imports)]
 use serde_json::Value;
 
 use crate::js;
@@ -57,7 +58,7 @@ impl Out {
                 '\r' => s.push_str("\\r"),
                 '\t' => s.push_str("\\t"),
                 c if (c as u32) < 0x20 => {
-                    use std::fmt::Write as _;
+                    use core::fmt::Write as _;
                     let _ = write!(s, "\\u{:04x}", c as u32);
                 }
                 c => s.push(c),

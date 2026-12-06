@@ -12,6 +12,7 @@
 //! Spec gap: JS runtime errors (a TypeError on a malformed part) become `model.kernel.build_failed` with V8's message;
 //! the cases a read part can reach are reproduced, others are reported with the nearest wording.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
@@ -85,7 +86,7 @@ pub struct Ctx<'a> {
     pub solved: OMap<Value>,
     /// The last call to meshfaces.js `namedFaces` (its mesh, triangle → tool list, tool surface lists, segments):
     /// what pcdiff's stage-3 generator replays.
-    pub last_named: std::cell::RefCell<Option<NamedCall>>,
+    pub last_named: core::cell::RefCell<Option<NamedCall>>,
     pub results: OMap<Value>,
     pub frames: OMap<Frame>,
     pub candidates: OMap<Vec<Cand>>,
@@ -126,7 +127,7 @@ impl<'a> Ctx<'a> {
             solve_info: None,
             tool_count: 0,
             solved: OMap::new(),
-            last_named: std::cell::RefCell::new(None),
+            last_named: core::cell::RefCell::new(None),
         }
     }
 
@@ -346,7 +347,7 @@ pub fn js_int(x: f64) -> i32 {
 }
 
 fn max_abs_coord(loops: &[Vec<P2>]) -> f64 {
-    js::max_of(std::iter::once(1.0).chain(loops.iter().flatten().map(|p| js::max(p[0].abs(), p[1].abs()))))
+    js::max_of(core::iter::once(1.0).chain(loops.iter().flatten().map(|p| js::max(p[0].abs(), p[1].abs()))))
 }
 
 /// `sideCandidates(sk, loops, frame, curves, op, extra)`.
@@ -375,14 +376,14 @@ fn side_candidates(
 
 /// brep-design.js `regionsAt(loops, pts, fail)` → `[{ outer, holes }]`.
 fn regions_at(loops: &[Vec<P2>], pts: &[Value]) -> FR<Vec<(usize, Vec<usize>)>> {
-    let contains = |i: usize, p: P2| loops.get(i).is_some_and(|l| sketch::inside_loops(std::slice::from_ref(l), p));
+    let contains = |i: usize, p: P2| loops.get(i).is_some_and(|l| sketch::inside_loops(core::slice::from_ref(l), p));
     let first = |i: usize| loops.get(i).and_then(|l| l.first()).copied().unwrap_or([f64::NAN, f64::NAN]);
     let depth: Vec<usize> = (0..loops.len())
         .map(|i| {
             (0..loops.len())
                 .filter(|&j| {
                     j != i
-                        && loops.get(j).is_some_and(|l| sketch::inside_loops(std::slice::from_ref(l), first(i)))
+                        && loops.get(j).is_some_and(|l| sketch::inside_loops(core::slice::from_ref(l), first(i)))
                         && !contains(i, first(j))
                 })
                 .count()
@@ -405,7 +406,7 @@ fn regions_at(loops: &[Vec<P2>], pts: &[Value]) -> FR<Vec<(usize, Vec<usize>)>> 
             .filter(|&j| {
                 j != outer
                     && dep(j) == dep(outer).saturating_add(1)
-                    && loops.get(outer).is_some_and(|l| sketch::inside_loops(std::slice::from_ref(l), first(j)))
+                    && loops.get(outer).is_some_and(|l| sketch::inside_loops(core::slice::from_ref(l), first(j)))
             })
             .collect();
         out.push((outer, holes));
@@ -584,7 +585,7 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         pr.loops.clone()
     } else {
         let regs = regions_at(&pr.loops, jv::arr(f.get("regions")))?;
-        regs.iter().flat_map(|(o, h)| std::iter::once(*o).chain(h.iter().copied())).filter_map(|i| pr.loops.get(i).cloned()).collect()
+        regs.iter().flat_map(|(o, h)| core::iter::once(*o).chain(h.iter().copied())).filter_map(|i| pr.loops.get(i).cloned()).collect()
     };
     let cs = cross_section(&loops)?;
     let op = js::str_of(f.get("op"));
@@ -725,7 +726,7 @@ fn feat_revolve(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     if pr.loops.is_empty() {
         return Err(tk("model.kernel.no_profile_revolve"));
     }
-    let scale = js::max_of(std::iter::once(1.0).chain(pr.loops.iter().flatten().map(|p| js::hypot2(p[0] - a2[0], p[1] - a2[1]))));
+    let scale = js::max_of(core::iter::once(1.0).chain(pr.loops.iter().flatten().map(|p| js::hypot2(p[0] - a2[0], p[1] - a2[1]))));
     let (mut pos, mut neg) = (0usize, 0usize);
     for p in pr.loops.iter().flatten() {
         let s = -u[1] * (p[0] - a2[0]) + u[0] * (p[1] - a2[1]);
@@ -883,7 +884,7 @@ fn feat_hole(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         if kind == "csink" {
             let big_r = n(f, "csinkD") / 2.0;
             let r = n(f, "d") / 2.0;
-            let hc = (big_r - r) / js::tan(n(f, "csinkAngle") * std::f64::consts::PI / 360.0);
+            let hc = (big_r - r) / js::tan(n(f, "csinkAngle") * core::f64::consts::PI / 360.0);
             let cone0 = cs_extrude(&disk(big_r, 0.0, 0.0), hc, 0, 0.0, [r / big_r, r / big_r]);
             let cone = ctx.t(cone0);
             let c2 = if sign < 0.0 { ctx.t(cone.scale([1.0, 1.0, -1.0])) } else { cone };
@@ -985,7 +986,7 @@ fn feat_hole(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         if kind == "csink" {
             let big_r = n(f, "csinkD") / 2.0;
             let r = n(f, "d") / 2.0;
-            let hc = (big_r - r) / js::tan(n(f, "csinkAngle") * std::f64::consts::PI / 360.0);
+            let hc = (big_r - r) / js::tan(n(f, "csinkAngle") * core::f64::consts::PI / 360.0);
             surfs.push(own(surf_cone(
                 &nm("csink"),
                 v::add(p0, v::mul(din, big_r * hc / (big_r - r))),

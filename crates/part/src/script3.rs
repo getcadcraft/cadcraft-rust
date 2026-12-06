@@ -1,6 +1,7 @@
 //! Stage-3 ops for the call-script runner (mirrors `forks/tools/pcdiff/ops-stage3.mjs`): planar faces of a mesh,
 //! named faces and edges of the mesh kernel, reference geometry.
 
+#[allow(unused_imports)]
 use crate::faces::{self, Mesh};
 use crate::js;
 use crate::jv;

@@ -7,7 +7,7 @@
 //! through a `Uint8ClampedArray` (clamped, rounded half to even), height and roughness through a `Float32Array`.
 
 #![allow(clippy::manual_range_contains)]
-
+#[allow(unused_imports)]
 use cc_m3d::js::{hypot2, round as js_round};
 use cc_m3d::jsmath::fd_sin;
 
@@ -366,7 +366,7 @@ fn planks(o: Opt, size: usize, seed: u32) -> Texture {
         let fu = jmod(u + cb, 1.0) * 2.0 - seg;
         let gap = fv < 0.035 || fv > 0.965 || fu < 0.004 || fu > 0.996;
         let grain = fbm2(u, v, 2.0, 32.0, 3, sd + b * 13.0);
-        let rings = 0.5 + 0.5 * fd_sin((v * boards * 14.0 + grain * 9.0 + b * 3.1) * std::f64::consts::PI);
+        let rings = 0.5 + 0.5 * fd_sin((v * boards * 14.0 + grain * 9.0 + b * 3.1) * core::f64::consts::PI);
         let k = at(&tone, b * 3.0 + seg) * (0.85 + 0.25 * rings * figure);
         let c = mix(shade(base, k), dark, (1.0 - rings) * 0.18 * figure);
         if gap {

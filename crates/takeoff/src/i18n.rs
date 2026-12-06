@@ -2,7 +2,7 @@
 //! unchanged into `assets/lang/takeoffcraft/`). A string is text with `{name}` fills, or a plural object chosen by the
 //! fill `n` (`"=n"` exactly, then the English CLDR category, then `other`); `{{` / `}}` are literal braces; a key no
 //! catalog has comes back as the key itself.
-
+#[allow(unused_imports)]
 use serde_json::Value;
 
 static EN_JSON: &str = include_str!("../../../assets/lang/takeoffcraft/en.json");

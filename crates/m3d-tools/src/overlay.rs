@@ -3,6 +3,7 @@
 //! the tip. A field the JS leaves out is `None`; one it sets to `null` is `Some(None)`. [`Overlay::to_json`] writes
 //! exactly the JS object (the parity harness compares the two).
 
+#[allow(unused_imports)]
 use cc_m3d::ops::Sel;
 use cc_m3d::vec::P3;
 use serde_json::{Map, Value, json};

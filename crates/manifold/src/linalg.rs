@@ -7,7 +7,7 @@
 //! `-0` product into `+0`), `normalize` divides each component by the length, `la::min/max` are `a < b ? a : b` /
 //! `a < b ? b : a` (not `f64::min`), matrix × vector sums the scaled columns left to right.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use core::ops::{Add, AddAssign, Div, Mul, Neg, Sub};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

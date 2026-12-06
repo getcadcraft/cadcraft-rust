@@ -4,11 +4,12 @@
 //! [...]}` (another op's result). One rebuild per distinct part per script, as on the JS side, so both number their
 //! meshes the same way.
 
+#[allow(unused_imports)]
 use crate::jv;
 use crate::kernel::{self, Regen};
 use crate::script::{Handler, num_arg};
+use core::cell::RefCell;
 use serde_json::Value;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -21,6 +22,7 @@ struct Built {
     part: Value,
 }
 
+// Rebuilds are cached per script in a `thread_local!`; `Rc<Built>` is not `Send`, so it cannot live in a static.
 thread_local! {
     static REGENS: RefCell<HashMap<String, Rc<Built>>> = RefCell::new(HashMap::new());
 }

@@ -5,10 +5,10 @@
 // Integer arithmetic here is index arithmetic over rasters whose size `raster_ok` checked at every entry point (≤ 40 M px): it cannot overflow, so the crate-wide
 // `arithmetic_side_effects` deny is relaxed for this module only.
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use crate::jsmath::{cos, sin};
 use cc_m3d::js::{max, min, round};
-use std::f64::consts::PI;
+use core::f64::consts::PI;
 
 /// An ink raster.
 #[derive(Debug, Clone, PartialEq, Default)]

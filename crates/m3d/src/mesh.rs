@@ -1,6 +1,7 @@
 //! Meshes from other programs (meshDef, edgesDef), world triangles for exporters (worldTriangles), and Intersect
 //! Faces (0.4 M19), which reads the whole model.
 
+#[allow(unused_imports)]
 use serde_json::Value;
 
 use crate::def::*;

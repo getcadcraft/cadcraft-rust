@@ -20,7 +20,7 @@
 //! disjoint_sets.h: union-find with rank in the high 32 bits and path halving, run single-threaded (every
 //! compare-exchange succeeds), so the parent links come out exactly as in the sequential C++ build.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::util::{Fault, Get, GetMut, R};
 
 pub(crate) struct DisjointSets {

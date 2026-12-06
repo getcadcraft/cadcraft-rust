@@ -4,6 +4,7 @@
 //! back to the kernel's table (cc_m3d::i18n), then to the key itself, as i18n.js does.
 
 /// A catalog entry: a string, or a plural pair (one, other).
+#[allow(unused_imports)]
 pub enum Entry {
     S(&'static str),
     P(&'static str, &'static str),

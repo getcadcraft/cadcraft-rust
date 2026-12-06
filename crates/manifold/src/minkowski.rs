@@ -10,7 +10,7 @@
 //! wasm does. The work is capped: at most [`MAX_HULL_POINTS`] points in the product of the two vertex sets and
 //! [`MAX_FACE_PAIRS`] face pairs; past that the result is an empty Manifold with `ResultTooLarge`.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::sync::Arc;
 
 use crate::csg::Manifold;

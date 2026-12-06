@@ -6,8 +6,8 @@
 // Integer arithmetic here is small fixed-range collation weights on chars and positions within the compared strings: it cannot overflow, so the crate-wide
 // `arithmetic_side_effects` deny is relaxed for this module only.
 #![allow(clippy::arithmetic_side_effects)]
-
-use std::cmp::Ordering;
+#[allow(unused_imports)]
+use core::cmp::Ordering;
 use unicode_normalization::UnicodeNormalization;
 
 /// The printable ASCII characters in ICU's order (letters: lower then upper of each, equal at the primary level).

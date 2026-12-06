@@ -7,7 +7,9 @@
 //! - restoring is `defOf(JSON.parse(text))`: the copy goes through the same checks as a file, with −0 read back as 0
 //!   and a non-finite number read back as `null` (which those checks refuse, as the JS does).
 
-use std::sync::{Arc, OnceLock};
+#[allow(unused_imports)]
+use std::sync::Arc;
+use std::sync::OnceLock;
 
 use crate::def::{Def, DefJson, Edge, Face, Inst, Rule, Spline};
 use crate::error::{Error, Res};

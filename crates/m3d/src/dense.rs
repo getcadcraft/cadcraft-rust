@@ -3,7 +3,8 @@
 //! with every edit, so arrays indexed by id would be mostly empty). Lists keep the order entries were added in, so code
 //! built on them visits things in the JS's order.
 
-use std::hash::Hash;
+#[allow(unused_imports)]
+use core::hash::Hash;
 
 use crate::omap::{FxMap, IdMap, kb};
 use crate::vec::P3;

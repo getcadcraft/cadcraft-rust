@@ -13,6 +13,7 @@
 //! NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 //! OF THIS SOFTWARE.
 
+#[allow(unused_imports)]
 use crate::js;
 
 #[derive(Clone, Copy)]
@@ -34,7 +35,7 @@ struct E<'a> {
     data: &'a [f64],
     tris: Vec<usize>,
     /// ring steps left (see [`work_budget`])
-    left: std::cell::Cell<u64>,
+    left: core::cell::Cell<u64>,
 }
 
 impl E<'_> {
@@ -581,7 +582,7 @@ pub fn earcut(data: &[f64], holes: &[usize]) -> Vec<usize> {
         n: Vec::with_capacity(data.len() / dim + 8),
         data,
         tris: Vec::new(),
-        left: std::cell::Cell::new(work_budget(data.len() / dim)),
+        left: core::cell::Cell::new(work_budget(data.len() / dim)),
     };
     let outer_len = match holes.first() {
         Some(&h) => h.saturating_mul(dim),

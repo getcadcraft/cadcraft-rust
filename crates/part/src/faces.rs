@@ -2,6 +2,7 @@
 //! traced into closed loops (outer + holes), loops in the group's own plane frame. Used to highlight a picked face,
 //! export a face profile as DXF and write merged planar faces to STEP. Map iteration follows JS insertion order.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::vec::{self as v, V3};
 use std::collections::HashMap;

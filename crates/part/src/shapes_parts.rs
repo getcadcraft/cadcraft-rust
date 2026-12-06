@@ -2,6 +2,7 @@
 //! DIN 6885-1, ASME B18.2.1/B18.2.2, ISO 54/53 spur gears): the families, their sizes, default options and the part
 //! record (dimensions in mm, designation, mass of steel, plan box). Only the numbers are taken from each standard.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::jv;
 use serde_json::Value;
@@ -470,7 +471,7 @@ pub fn make_part(id: &str, size: &Value, opts: &Value) -> Value {
     let og = |k: &str| g(&o, k);
     let (d, s, k) = (g(&z, "d"), g(&z, "s"), g(&z, "k"));
     let e = s * 2.0 / js::sqrt(3.0);
-    let pi = std::f64::consts::PI;
+    let pi = core::f64::consts::PI;
     let (dims, size_text, designation, mass, bx): (Value, String, String, Option<f64>, (f64, f64, f64));
     match id {
         "iso4017" | "iso4014" => {

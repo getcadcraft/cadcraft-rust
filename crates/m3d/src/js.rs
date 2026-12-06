@@ -4,6 +4,7 @@
 //! Copied from `cc-cad::js` where the same function exists there (m3d is layer 1 and may not depend on cc-cad).
 
 /// V8's `Math.hypot(...xs)`: the Kahan-compensated sum of squares, scaled by the largest argument.
+#[allow(unused_imports)]
 pub fn hypot(xs: &[f64]) -> f64 {
     let mut max = 0.0f64;
     let mut nan = false;
@@ -144,7 +145,7 @@ fn push_int(out: &mut String, i: i64) {
         }
     }
     // ASCII digits (and a sign): always UTF-8
-    out.push_str(std::str::from_utf8(buf.get(pos..).unwrap_or(&[])).unwrap_or(""));
+    out.push_str(core::str::from_utf8(buf.get(pos..).unwrap_or(&[])).unwrap_or(""));
 }
 
 /// m · 10^-k as positional decimal text (k ≥ 1; trailing zeros of the fraction dropped).
@@ -214,7 +215,7 @@ pub fn push_num(out: &mut String, x: f64) {
     }
     // 1e-6 ≤ |x| < 1e21: Number::toString writes the shortest round-trip digits without an exponent, as Display does
     if (1e-6..1e21).contains(&x.abs()) {
-        use std::fmt::Write as _;
+        use core::fmt::Write as _;
         let _ = write!(out, "{x}");
         return;
     }
@@ -473,13 +474,13 @@ pub fn clean_text(s: &str, max: usize) -> String {
 
 /// The order a JS comparator result gives (`< 0` before, `> 0` after, `0` or NaN: keep).
 #[inline]
-pub fn order(c: f64) -> std::cmp::Ordering {
+pub fn order(c: f64) -> core::cmp::Ordering {
     if c < 0.0 {
-        std::cmp::Ordering::Less
+        core::cmp::Ordering::Less
     } else if c > 0.0 {
-        std::cmp::Ordering::Greater
+        core::cmp::Ordering::Greater
     } else {
-        std::cmp::Ordering::Equal
+        core::cmp::Ordering::Equal
     }
 }
 

@@ -3,6 +3,7 @@
 //! the catalog lacks comes back as the key itself, as i18n.js does. The Spanish (Mexico) catalog ships beside it as a
 //! draft (`lang/es-MX.json`), read while the language is es-MX ([`cc_lang::locale`]).
 
+#[allow(unused_imports)]
 use serde_json::Value;
 
 /// PartCraft 0.5's catalogs (en + the es-MX draft, unchanged).
@@ -126,22 +127,30 @@ pub fn fill(text: &str, vars: &[(&str, F)]) -> String {
 }
 
 thread_local! {
-    static HOST: std::cell::RefCell<Option<cc_cad::i18n::Catalog>> = const { std::cell::RefCell::new(None) };
+    static HOST: core::cell::RefCell<Option<cc_cad::i18n::Catalog>> = const { core::cell::RefCell::new(None) };
+}
+
+fn host_replace(v: Option<cc_cad::i18n::Catalog>) -> Option<cc_cad::i18n::Catalog> {
+    HOST.with(|h| h.replace(v))
+}
+
+fn host_get() -> Option<cc_cad::i18n::Catalog> {
+    HOST.with(|h| h.borrow().clone())
 }
 
 /// Run `f` with another app's catalog answering first: params.js and expr.js are one file in CadCraft and PartCraft
 /// 0.5, and each page's copy speaks its own app's catalog (CadCraft's `param.*` wording differs from PartCraft's in
 /// es-MX). cc-gcons runs the parameter calls it makes for CadCraft under CadCraft's catalog this way.
 pub fn with_host<R>(cat: cc_cad::i18n::Catalog, f: impl FnOnce() -> R) -> R {
-    let prev = HOST.with(|h| h.replace(Some(cat)));
+    let prev = host_replace(Some(cat));
     let r = f();
-    HOST.with(|h| *h.borrow_mut() = prev);
+    host_replace(prev);
     r
 }
 
 /// `t(key, vars)`.
 pub fn t(key: &str, vars: &[(&str, F)]) -> String {
-    let host = HOST.with(|h| h.borrow().as_ref().filter(|c| c.has(key)).cloned());
+    let host = host_get().filter(|c| c.has(key));
     if let Some(c) = host {
         let vs: Vec<(&str, String)> = vars.iter().map(|(k, v)| (*k, v.text())).collect();
         return c.t(key, &vs);

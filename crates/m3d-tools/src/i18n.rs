@@ -2,6 +2,7 @@
 //! (`cc_m3d::i18n`), else the key itself. A plural entry picks its form by the fill `n` (English: "one" when n is
 //! exactly 1, else "other"; no `n` → "other").
 
+#[allow(unused_imports)]
 use crate::catalog::{EN, Entry};
 
 fn find(key: &str) -> Option<&'static Entry> {

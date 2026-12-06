@@ -2,11 +2,12 @@
 //! equation of time and declination from Spencer's Fourier series, true solar time, zenith and azimuth). The model's
 //! north is +Y (green), east +X (red).
 
+#[allow(unused_imports)]
 use cc_m3d::jsmath::{fd_cos, fd_sin};
 
 use crate::js::{jmax, jmin};
 
-const RAD: f64 = std::f64::consts::PI / 180.0;
+const RAD: f64 = core::f64::consts::PI / 180.0;
 
 fn leap(year: f64) -> bool {
     (year % 4.0 == 0.0 && year % 100.0 != 0.0) || year % 400.0 == 0.0
@@ -58,7 +59,7 @@ impl Default for When {
 pub fn sun_position(w: &When) -> Sun {
     let When { month, day, hour, lat, lon, tz, year } = *w;
     let n = day_of_year(month, day, year);
-    let g = (2.0 * std::f64::consts::PI / if leap(year) { 366.0 } else { 365.0 }) * (n - 1.0 + (hour - 12.0) / 24.0);
+    let g = (2.0 * core::f64::consts::PI / if leap(year) { 366.0 } else { 365.0 }) * (n - 1.0 + (hour - 12.0) / 24.0);
     let eqtime =
         229.18 * (0.000075 + 0.001868 * fd_cos(g) - 0.032077 * fd_sin(g) - 0.014615 * fd_cos(2.0 * g) - 0.040849 * fd_sin(2.0 * g));
     let decl = 0.006918 - 0.399912 * fd_cos(g) + 0.070257 * fd_sin(g) - 0.006758 * fd_cos(2.0 * g) + 0.000907 * fd_sin(2.0 * g)

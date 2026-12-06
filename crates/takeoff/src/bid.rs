@@ -1,7 +1,7 @@
 //! `bid.js` (the data half) — the bid settings (`normalBid`), whether a takeoff uses them, and the summary: material +
 //! labor + labor burden = cost, then tax, overhead, profit and bond, each rounded to the cent. The proposal PDF is in
 //! cc-io-takeoff.
-
+#[allow(unused_imports)]
 use crate::i18n::t;
 use crate::jv::{self, Obj};
 use serde_json::{Value, json};

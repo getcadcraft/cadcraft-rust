@@ -6,6 +6,7 @@
 //!
 //! Entities are found again by id after every change (the JS holds live object references; ids are unique).
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
@@ -181,7 +182,7 @@ pub fn trim_piece(sk: &Value, id: &str, at: P2) -> Option<(f64, f64, f64, f64)> 
     if let Curve::Arc { sweep, .. } = cv
         && tc > sweep
     {
-        tc = if tc - sweep < 2.0 * std::f64::consts::PI - tc { sweep } else { 0.0 };
+        tc = if tc - sweep < 2.0 * core::f64::consts::PI - tc { sweep } else { 0.0 };
     }
     tc = js::max(range.0, js::min(range.1, tc));
     let (mut a, mut b) = (range.0, range.1);
@@ -238,7 +239,7 @@ pub fn trim(sk: &mut Value, id: &str, at: P2) -> Result<Made, String> {
     if !range.2 {
         let v = match cv {
             Curve::Arc { sweep, .. } if tc > sweep => {
-                if tc - sweep < 2.0 * std::f64::consts::PI - tc {
+                if tc - sweep < 2.0 * core::f64::consts::PI - tc {
                     sweep
                 } else {
                     0.0
@@ -496,7 +497,7 @@ pub fn extend(sk: &mut Value, id: &str, at: P2) -> Result<Made, String> {
                     if key == "e" {
                         (x.ta - sweep) * r
                     } else {
-                        (2.0 * std::f64::consts::PI - x.ta) * r
+                        (2.0 * core::f64::consts::PI - x.ta) * r
                     }
                 }
                 _ => f64::NAN,
@@ -631,7 +632,7 @@ pub fn offset_side(sk: &Value, chain: &Chain, p: P2) -> Result<Option<(f64, f64)
             tt = match cv {
                 Curve::Arc { sweep, .. } => {
                     if tt > sweep {
-                        if tt - sweep < 2.0 * std::f64::consts::PI - tt { sweep } else { 0.0 }
+                        if tt - sweep < 2.0 * core::f64::consts::PI - tt { sweep } else { 0.0 }
                     } else {
                         tt
                     }
@@ -721,7 +722,7 @@ pub fn offset(sk: &mut Value, chain: &Chain, d: f64, link: Option<&str>) -> Resu
             "line" => {
                 let (mut a, mut b) = (s::pxy(sk, e.str("p1")), s::pxy(sk, e.str("p2")));
                 if !fwd {
-                    std::mem::swap(&mut a, &mut b);
+                    core::mem::swap(&mut a, &mut b);
                 }
                 let l = dist(a, b);
                 let n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
@@ -832,7 +833,7 @@ pub fn offset(sk: &mut Value, chain: &Chain, d: f64, link: Option<&str>) -> Resu
         if let Kind::Arc { ccw, sweep0 } = x.kind {
             let ang = |p: P2| js::atan2(p[1] - x.c[1], p[0] - x.c[0]);
             let sw = if ccw { si::norm_ang(ang(x.e) - ang(x.s)) } else { si::norm_ang(ang(x.s) - ang(x.e)) };
-            if (sw - sweep0).abs() > std::f64::consts::PI || sw < 1e-9 {
+            if (sw - sweep0).abs() > core::f64::consts::PI || sw < 1e-9 {
                 return Err(t("model.sketch_tools.offset_arc_inside_out", &[]));
             }
         }
@@ -922,7 +923,7 @@ pub fn offset(sk: &mut Value, chain: &Chain, d: f64, link: Option<&str>) -> Resu
         made,
         master: master.or_else(|| link.map(str::to_string)),
         parametric: !has_spline,
-        err: js::max_of(std::iter::once(0.0).chain(els.iter().map(|x| if x.err == 0.0 || x.err.is_nan() { 0.0 } else { x.err }))),
+        err: js::max_of(core::iter::once(0.0).chain(els.iter().map(|x| if x.err == 0.0 || x.err.is_nan() { 0.0 } else { x.err }))),
     })
 }
 
@@ -1141,7 +1142,7 @@ pub fn pattern_circular(sk: &mut Value, ids: &[String], c: P2, count: f64, angle
     if !(angle > 0.0 && angle <= 360.0) {
         return Err(t("model.sketch_tools.pattern_angle", &[]));
     }
-    let step = (if angle >= 360.0 { 360.0 / count } else { angle / (count - 1.0) }) * std::f64::consts::PI / 180.0;
+    let step = (if angle >= 360.0 { 360.0 / count } else { angle / (count - 1.0) }) * core::f64::consts::PI / 180.0;
     let mut made = Vec::new();
     let n = js::count(count, 200);
     for i in 1..n {
@@ -1170,7 +1171,7 @@ pub fn add_polygon(sk: &mut Value, c: P2, v: P2, n: f64) -> Result<Value, String
     let k = js::count(n, 64);
     let corners: Vec<P2> = (0..k)
         .map(|i| {
-            let a = a0 + 2.0 * std::f64::consts::PI * js::f(i) / n;
+            let a = a0 + 2.0 * core::f64::consts::PI * js::f(i) / n;
             [c[0] + r * js::cos(a), c[1] + r * js::sin(a)]
         })
         .collect();
@@ -1259,7 +1260,7 @@ pub fn project_edge(sk: &mut Value, frame: &Value, edge: Option<&Value>) -> Resu
         }
         let l = s::add_line(sk, &At::Xy(pa), &At::Xy(pb), false)?;
         let id = jv::s(&l, "id").to_string();
-        s::add_constraint(sk, "fix", std::slice::from_ref(&id), None, None)?;
+        s::add_constraint(sk, "fix", core::slice::from_ref(&id), None, None)?;
         return Ok(done(id, "line"));
     }
     if jv::is_str(edge.get("type"), "circle")
@@ -1275,7 +1276,7 @@ pub fn project_edge(sk: &mut Value, frame: &Value, edge: Option<&Value>) -> Resu
         if dist(pa, pb) <= tol {
             let k = s::add_circle(sk, &At::Xy(cc), r, false)?;
             let id = jv::s(&k, "id").to_string();
-            s::add_constraint(sk, "fix", std::slice::from_ref(&id), None, None)?;
+            s::add_constraint(sk, "fix", core::slice::from_ref(&id), None, None)?;
             return Ok(done(id, "circle"));
         }
         let a = if cn > 0.0 {
@@ -1284,7 +1285,7 @@ pub fn project_edge(sk: &mut Value, frame: &Value, edge: Option<&Value>) -> Resu
             s::add_arc(sk, &At::Xy(cc), &At::Xy(pb), &At::Xy(pa), false)?
         };
         let id = jv::s(&a, "id").to_string();
-        s::add_constraint(sk, "fix", std::slice::from_ref(&id), None, None)?;
+        s::add_constraint(sk, "fix", core::slice::from_ref(&id), None, None)?;
         return Ok(done(id, "arc"));
     }
     Err(t("model.sketch_tools.project_freeform", &[]))

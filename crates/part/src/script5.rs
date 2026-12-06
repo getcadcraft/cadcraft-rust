@@ -1,6 +1,7 @@
 //! Stage-5 ops for the call-script runner (mirrors `forks/tools/pcdiff/ops-stage5.mjs`): files PartCraft writes,
 //! drawings and the rest of stage 5. Byte outputs go back as `{ "$base64": … }` (the parity kit hashes them).
 
+#[allow(unused_imports)]
 use crate::drawing::{self as dr, DMesh, View};
 use crate::export;
 use crate::faces::Mesh;

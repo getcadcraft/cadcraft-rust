@@ -1,7 +1,7 @@
 //! `typein.js` — typed lengths and coordinates while drawing (T3): `12'6"` toward the pointer, `12'6"<30` at an angle,
 //! `@6',-4'` relative, `6',4'` / `#6',4'` from the run's first point. Directions are the screen's. Errors are
 //! language-file keys (`typein.err.*`).
-
+#[allow(unused_imports)]
 use crate::geom::P;
 use crate::jsmath::{cos, sin};
 use crate::units::parse_length;
@@ -107,7 +107,7 @@ pub fn parse_entry(text: &str, ctx: &Ctx) -> Result<(P, &'static str), &'static 
         if after.is_empty() || !deg.is_finite() {
             return Err("typein.err.read");
         }
-        let a = deg * std::f64::consts::PI / 180.0;
+        let a = deg * core::f64::consts::PI / 180.0;
         let Some(dir) = screen_dir(&ctx.linear, cos(a), sin(a)) else { return Err("typein.err.read") };
         return Ok((along(&last, &dir, ft), "polar"));
     }

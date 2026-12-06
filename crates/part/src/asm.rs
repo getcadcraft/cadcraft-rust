@@ -6,6 +6,7 @@
 //! kernel's `regenerate()` gives them (kernel.js `planeFrame` is ported here). The interference and motion checks,
 //! which need solid booleans, are in kernel_asm.rs (on cc-manifold).
 
+#[allow(unused_imports)]
 use crate::bom;
 use crate::explode;
 use crate::i18n::{F, t};
@@ -430,7 +431,7 @@ pub fn joint_motion(j: &Value) -> M4 {
             &v::mat_mul(&v::rotation_about([0.0; 3], [0.0, 1.0, 0.0], val("tiltY")), &rz(val("angle"))),
         ),
         "pinslot" => {
-            let d = or0(j.get("slotDir")) * std::f64::consts::PI / 180.0;
+            let d = or0(j.get("slotDir")) * core::f64::consts::PI / 180.0;
             let s = val("slide");
             v::mat_mul(&v::translation([s * js::cos(d), s * js::sin(d), 0.0]), &rz(val("angle")))
         }
@@ -656,7 +657,7 @@ pub fn move_instance(asm: &mut Value, id: &str, place: &Value) -> Result<(), Str
 }
 
 fn pair_key(a: &str, b: &str) -> String {
-    if js::cmp16(a, b) == std::cmp::Ordering::Less { format!("{a}|{b}") } else { format!("{b}|{a}") }
+    if js::cmp16(a, b) == core::cmp::Ordering::Less { format!("{a}|{b}") } else { format!("{b}|{a}") }
 }
 fn kind_index(k: &str) -> f64 {
     CLASH_KINDS.iter().position(|x| *x == k).map_or(-1.0, js::f)
@@ -730,7 +731,7 @@ pub fn set_pair_hidden(asm: &mut Value, a: &str, b: &str, hidden: bool) {
             .cloned()
             .collect();
         if hidden {
-            ps.push(if js::cmp16(a, b) == std::cmp::Ordering::Less { jv::strs(&[a, b]) } else { jv::strs(&[b, a]) });
+            ps.push(if js::cmp16(a, b) == core::cmp::Ordering::Less { jv::strs(&[a, b]) } else { jv::strs(&[b, a]) });
         }
         jv::set(f, "pairs", Value::Array(ps));
     }
@@ -773,7 +774,7 @@ pub fn read_clash_filter(raw: Option<&Value>, inst_ids: &HashSet<String>) -> Res
             continue;
         }
         seen.insert(k);
-        pairs.push(if js::cmp16(&x, &y) == std::cmp::Ordering::Less { jv::strs(&[x, y]) } else { jv::strs(&[y, x]) });
+        pairs.push(if js::cmp16(&x, &y) == core::cmp::Ordering::Less { jv::strs(&[x, y]) } else { jv::strs(&[y, x]) });
     }
     cc_m3d::sort::timsort(&mut hide, |x, y| kind_index(&js::string_of(Some(x))) - kind_index(&js::string_of(Some(y))));
     Ok(if hide.is_empty() && pairs.is_empty() {

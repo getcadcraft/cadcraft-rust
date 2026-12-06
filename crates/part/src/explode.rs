@@ -2,6 +2,7 @@
 //! another; the offsets, the exploded transforms, the trails, the automatic steps (radial, or down the joint tree) and
 //! the untrusted-file reader. A view only moves what is drawn; joints and placement are untouched.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;

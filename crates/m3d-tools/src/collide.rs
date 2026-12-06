@@ -5,8 +5,9 @@
 //! inside the other: three rays agree). Things already overlapping at the start are left out. The path is sampled
 //! (finer for thin things) and the first contact found by bisection. Translations only.
 
-use std::cell::Cell;
+use core::cell::Cell;
 use std::collections::HashMap;
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_geom::bvh::{BoxTree, boxes_of};

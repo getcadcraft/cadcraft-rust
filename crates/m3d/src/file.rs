@@ -4,7 +4,7 @@
 //! with the JS's message or left out exactly where the JS leaves it out.
 
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use serde_json::{Map, Value};
@@ -1418,7 +1418,7 @@ impl Model {
         }
         // the definitions: kept ones move over from the old table
         let mut defs: OMap<String, Def> = OMap::new();
-        let mut old = std::mem::take(&mut self.defs);
+        let mut old = core::mem::take(&mut self.defs);
         for (id, d) in fresh.iter_mut() {
             let d = match d.take() {
                 Some(d) => d,

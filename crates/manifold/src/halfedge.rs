@@ -4,7 +4,7 @@
 //
 //! shared.h: halfedge storage (`Halfedges`, structure of arrays), the value `Halfedge`, `TriRef`, `NextHalfedge`.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::util::{Get, GetMut, R};
 
 /// shared.h `NextHalfedge` (C++ `%` semantics: -1 → 0).

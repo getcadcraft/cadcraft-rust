@@ -19,8 +19,9 @@ workspace = true
 cc-lang.workspace = true
 # V8's Math helpers (hypot, round, Number#toString, toFixed, fdlibm sin / cos) and earcut, ported once in cc-m3d
 cc-m3d.workspace = true
-serde_json.workspace = true
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }
 # FreeBSD msun (fdlibm) in Rust: the same atan / atan2 / tan / pow V8 uses, bit for bit
 libm = "0.2.16"
 # String.prototype.normalize('NFKD') (libraryPack's keys)
-unicode-normalization = "0.1"
+unicode-normalization = { version = "0.1", default-features = false }
+

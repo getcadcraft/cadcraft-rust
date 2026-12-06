@@ -3,6 +3,7 @@
 //! …] }` → `[{ "ok": <result> } | { "err": "<message>" }, …]`. Ops that change a document return it with the result
 //! (`{ res, part }`), so every call is self-contained JSON in and out.
 
+#[allow(unused_imports)]
 use crate::i18n::t;
 use crate::js;
 use crate::jv;

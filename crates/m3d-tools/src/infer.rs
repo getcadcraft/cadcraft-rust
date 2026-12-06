@@ -4,6 +4,7 @@
 //! axis-x/y/z · parallel, perp · edge, guide · face · plane · ground · none. A point snap wins inside its radius, then
 //! axis/parallel/perpendicular, then on-edge, then on-face; things hidden behind a face do not snap.
 
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_m3d::model::{Dim, Guide, Model, RadC, Radial};
@@ -157,7 +158,7 @@ struct Cand {
 
 fn sort_d(list: &mut [Cand]) {
     // V8's sort is stable; so is this one (the keys are finite: only d < R joins)
-    list.sort_by(|a, b| a.d.partial_cmp(&b.d).unwrap_or(std::cmp::Ordering::Equal));
+    list.sort_by(|a, b| a.d.partial_cmp(&b.d).unwrap_or(core::cmp::Ordering::Equal));
 }
 
 /// `infer(sc, cam, x, y, opts)`.
@@ -771,7 +772,7 @@ pub fn angle_layout(o: P3, a: P3, b: P3, off: P3, cam: &Camera, vp: &M4) -> DimL
     let w = sub(off, mul(n, dot(off, n)));
     let r = jmax(len(w), 1e-6);
     let mut phi = libm::atan2(dot(w, e2), dot(w, u));
-    let pi = std::f64::consts::PI;
+    let pi = core::f64::consts::PI;
     if phi < 0.0 {
         phi += 2.0 * pi;
     }
@@ -805,7 +806,7 @@ pub fn dim_text(l: &DimLayout, fmt: &dyn Fn(f64) -> String) -> String {
     match l.kind.as_str() {
         "rad" => t("m3d.dim.radius", &[("len", &fmt(l.l))]),
         "dia" => t("m3d.dim.diameter", &[("len", &fmt(l.l))]),
-        "ang" => t("m3d.dim.angle", &[("deg", &format_deg((l.l * 180.0) / std::f64::consts::PI))]),
+        "ang" => t("m3d.dim.angle", &[("deg", &format_deg((l.l * 180.0) / core::f64::consts::PI))]),
         _ => fmt(l.l),
     }
 }

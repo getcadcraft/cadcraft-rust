@@ -9,7 +9,7 @@
 //! `std::map` iteration (key order) becomes `BTreeMap`; `std::partition` in `PairUp` follows libc++'s bidirectional
 //! algorithm exactly (it is not stable, and the stable sorts after it keep its order among equal keys).
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::collections::BTreeMap;
 
 use crate::boolean3::Boolean3;

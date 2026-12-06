@@ -6,7 +6,7 @@
 //! degenerate triangles. Flags are collected for all edges first, then acted on in index order (the sequential
 //! `FlagStore::run_seq`). Every orbit and repeat loop carries a bound (the C++ assumes valid topology).
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::halfedge::{TriRef, next_halfedge};
 use crate::imp::Impl;
 use crate::linalg::{V2, axis_aligned_projection, ccw, dot2, dot3, length2};

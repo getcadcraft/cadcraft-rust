@@ -8,9 +8,10 @@
 //! definition id plus a fingerprint of the definition's geometry: the same answer (a [`Local`] is a pure function of
 //! the definition's vertices, edges and faces), found the same way.
 
-use std::cell::{Cell, OnceCell, RefCell};
+use core::cell::{Cell, OnceCell, RefCell};
+use core::hash::{Hash, Hasher};
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_geom::bvh::{BoxTree, boxes_of};
@@ -87,8 +88,8 @@ pub fn local_of(def: &Def) -> Local {
     for t in tri.as_chunks::<9>().0 {
         let at = |k: usize| t.get(k).copied().unwrap_or(f64::NAN);
         // Math.min(x, y, z) / Math.max(x, y, z) per axis
-        let lo: [f64; 3] = std::array::from_fn(|a| jmin(jmin(at(a), at(3 + a)), at(6 + a)));
-        let hi: [f64; 3] = std::array::from_fn(|a| jmax(jmax(at(a), at(3 + a)), at(6 + a)));
+        let lo: [f64; 3] = core::array::from_fn(|a| jmin(jmin(at(a), at(3 + a)), at(6 + a)));
+        let hi: [f64; 3] = core::array::from_fn(|a| jmax(jmax(at(a), at(3 + a)), at(6 + a)));
         tb.extend_from_slice(&lo);
         tb.extend_from_slice(&hi);
     }
@@ -451,7 +452,7 @@ impl Scene {
         let mut out = Vec::new();
         let mut keys: Vec<(usize, usize)> = Vec::new();
         let (o, d) = (ray.o, ray.d);
-        let k = if cam.persp { (2.0 * libm::tan((cam.fov * std::f64::consts::PI) / 360.0)) / cam.h * px } else { 0.0 };
+        let k = if cam.persp { (2.0 * libm::tan((cam.fov * core::f64::consts::PI) / 360.0)) / cam.h * px } else { 0.0 };
         let flat = if cam.persp { 0.0 } else { cam.pixel_size0() * px };
         for (pi, p) in self.insts.iter().enumerate() {
             if p.l.edges.is_empty() {

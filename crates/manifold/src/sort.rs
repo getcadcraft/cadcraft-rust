@@ -5,7 +5,7 @@
 //! sort.cpp: vertices and faces sorted by Morton code (removed ones last, then dropped), properties compacted,
 //! halfedges reordered for determinism, and the face collider built.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::collider::{Collider, morton_code};
 use crate::halfedge::{Halfedge, Halfedges};
 use crate::imp::Impl;

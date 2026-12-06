@@ -1,6 +1,7 @@
 //! Output JSON in the parity kit's canonical form: numbers as numbers (−0 as 0), NaN / ±∞ as "$NaN" / "$Inf" /
 //! "$-Inf" (canon.mjs), so the JS reference and this port print comparable records.
 
+#[allow(unused_imports)]
 use serde_json::Value;
 
 /// A number.

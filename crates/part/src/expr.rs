@@ -5,13 +5,14 @@
 //! Positions (`pos`) count UTF-16 units, as the JS does. Spec gap: a character outside the Basic Multilingual Plane
 //! that is not allowed is named whole in the error (the JS names its first surrogate half).
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
 use serde_json::Value;
 
 const EPS: f64 = 1e-9;
-const D2R: f64 = std::f64::consts::PI / 180.0;
+const D2R: f64 = core::f64::consts::PI / 180.0;
 
 /// The names functions use (FUNCTION_NAMES, in the JS table's order).
 pub const FUNCTION_NAMES: [&str; 21] = [
@@ -54,7 +55,7 @@ fn unit_factor(u: &str) -> f64 {
         "m" => 1000.0,
         "in" | "\"" => 25.4,
         "ft" | "'" => 304.8,
-        "rad" => 180.0 / std::f64::consts::PI,
+        "rad" => 180.0 / core::f64::consts::PI,
         _ => 1.0,
     }
 }
@@ -442,7 +443,7 @@ impl Parser<'_> {
                     return Ok(Ast::Call { name, args, pos: tk.pos });
                 }
                 if v == "pi" {
-                    return Ok(Ast::Num { v: std::f64::consts::PI, name: Some("pi") });
+                    return Ok(Ast::Num { v: core::f64::consts::PI, name: Some("pi") });
                 }
                 if let Some(allowed) = self.allowed
                     && !allowed.iter().any(|a| a == v)

@@ -4,11 +4,12 @@
 //! spline by crossing fine polylines (48 per span) and 2-D Newton. Results sort along the first curve with V8's
 //! TimSort (cc-m3d), as `Array.prototype.sort` orders them.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::sketch::{self as s, Ent};
 use crate::spline::{self as sp, P2};
 
-const TAU: f64 = 2.0 * std::f64::consts::PI;
+const TAU: f64 = 2.0 * core::f64::consts::PI;
 
 /// An intersectable curve (`curveOf`).
 #[derive(Clone, Debug)]

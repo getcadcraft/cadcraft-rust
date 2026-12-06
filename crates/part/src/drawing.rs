@@ -6,6 +6,7 @@
 //! uses the browser's CompressionStream) and carries the time it was written, so the PDF bytes differ; the content
 //! stream before compression is the JS's byte for byte.
 
+#[allow(unused_imports)]
 use crate::font;
 use crate::gdt;
 use crate::i18n::{F, t};
@@ -102,7 +103,7 @@ pub fn next_revision(revs: &[Value]) -> String {
 }
 
 fn sharp() -> f64 {
-    js::cos(20.0 * std::f64::consts::PI / 180.0)
+    js::cos(20.0 * core::f64::consts::PI / 180.0)
 }
 const MARGIN0: f64 = 10.0;
 
@@ -495,7 +496,7 @@ pub fn mesh_views(m: &DMesh, iso: bool) -> Vec<(String, View)> {
 
 /// `hatch(segs, gap, angle)`.
 pub fn hatch(segs: &[Seg], gap: f64, angle: f64) -> Vec<Seg> {
-    let a = angle * std::f64::consts::PI / 180.0;
+    let a = angle * core::f64::consts::PI / 180.0;
     let (dx, dy) = (js::cos(a), js::sin(a));
     let (nx, ny) = (-dy, dx);
     let (mut c0, mut c1) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -572,8 +573,8 @@ fn circle_segs(cx: f64, cy: f64, r: f64) -> Vec<Seg> {
     let n = 72.0;
     (0..72)
         .map(|i| {
-            let a = 2.0 * std::f64::consts::PI * js::f(i) / n;
-            let b = 2.0 * std::f64::consts::PI * (js::f(i) + 1.0) / n;
+            let a = 2.0 * core::f64::consts::PI * js::f(i) / n;
+            let b = 2.0 * core::f64::consts::PI * (js::f(i) + 1.0) / n;
             [cx + r * js::cos(a), cy + r * js::sin(a), cx + r * js::cos(b), cy + r * js::sin(b)]
         })
         .collect()
@@ -757,9 +758,9 @@ pub fn hole_table_rows(holes: &[Hole], view: &str, bx: [f64; 4]) -> (Vec<HoleRow
         }
         // a.localeCompare(b): code-unit order (ASCII digits, '|', the callout)
         match js::cmp16(a, b) {
-            std::cmp::Ordering::Less => -1.0,
-            std::cmp::Ordering::Equal => 0.0,
-            std::cmp::Ordering::Greater => 1.0,
+            core::cmp::Ordering::Less => -1.0,
+            core::cmp::Ordering::Equal => 0.0,
+            core::cmp::Ordering::Greater => 1.0,
         }
     });
     let idx = |r: &HoleRow| sizes.iter().position(|s| *s == key(r)).map_or(-1.0, js::f);
@@ -1596,7 +1597,7 @@ pub fn pdf_content(sheet: &Value) -> (String, usize) {
             "end" => -w,
             _ => 0.0,
         };
-        let r = jv::as_num(tx.get("rot")).filter(|x| *x != 0.0 && !x.is_nan()).unwrap_or(0.0) * std::f64::consts::PI / 180.0;
+        let r = jv::as_num(tx.get("rot")).filter(|x| *x != 0.0 && !x.is_nan()).unwrap_or(0.0) * core::f64::consts::PI / 180.0;
         let (c, sn) = (js::cos(r), js::sin(r));
         let x = nn(tx.get("x")) + dx * c;
         let y = nn(tx.get("y")) + dx * sn;

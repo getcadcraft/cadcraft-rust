@@ -2,6 +2,7 @@
 //! sketch, of closed loops and of a sheet-metal flat pattern, and a faceted STEP solid (AP242 or AP214). Byte for byte
 //! what the 0.5 JS writes.
 
+#[allow(unused_imports)]
 use crate::faces::{self, Mesh};
 use crate::js;
 use crate::jv;
@@ -176,7 +177,7 @@ fn num9(v: f64) -> String {
 
 /// `threeMf(mesh, name)`.
 pub fn three_mf(m: &Mesh, name: &str) -> Vec<u8> {
-    use std::fmt::Write;
+    use core::fmt::Write;
     let nv = m.positions.len() / 3;
     let mut o = String::new();
     o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n");
@@ -209,7 +210,7 @@ struct Dxf {
     lines: Vec<String>,
 }
 impl Dxf {
-    fn w(&mut self, code: i32, v: impl std::fmt::Display) {
+    fn w(&mut self, code: i32, v: impl core::fmt::Display) {
         self.lines.push(format!("{code:>3}"));
         self.lines.push(v.to_string());
     }
@@ -338,8 +339,8 @@ pub fn dxf_sketch(sk: &Value) -> (String, Value) {
             }
             "arc" => {
                 let (c, r, a0, sweep) = s::arc_angles(sk, &en);
-                let d0 = a0 * 180.0 / std::f64::consts::PI;
-                let d1 = (a0 + sweep) * 180.0 / std::f64::consts::PI;
+                let d0 = a0 * 180.0 / core::f64::consts::PI;
+                let d1 = (a0 + sweep) * 180.0 / core::f64::consts::PI;
                 let norm = |x: f64| ((x % 360.0) + 360.0) % 360.0;
                 d.w(0, "ARC");
                 d.w(8, layer);
@@ -520,7 +521,7 @@ pub fn dxf_flat(flat: &Value) -> (String, Value) {
         d.w(21, ff(bb[1]));
         d.w(31, "0.0");
         cb = cb.saturating_add(1);
-        let pi = std::f64::consts::PI;
+        let pi = core::f64::consts::PI;
         let mut ang = js::atan2(bb[1] - a[1], bb[0] - a[0]);
         if ang > pi / 2.0 + 1e-9 || ang <= -pi / 2.0 + 1e-9 {
             ang += pi;

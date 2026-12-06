@@ -2,6 +2,7 @@
 //! `lang/en.json` for the keys model.js and units.js use (copied unchanged; a key not in the table comes back as the
 //! key itself, as i18n.js does for a key no catalog has). None of these strings is a plural form.
 
+#[allow(unused_imports)]
 const EN: &[(&str, &str)] = &[
     ("m3d.axes.bad", "The red and green points must not lie on one line through the origin."),
     ("m3d.model.a_component_cannot_be_pasted_inside", "a component cannot be pasted inside itself"),

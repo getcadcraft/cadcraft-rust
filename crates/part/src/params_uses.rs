@@ -2,6 +2,7 @@
 //! parameters (via, with the chain), parameters built on it, configurations that set it, and scripts that read it
 //! (`param('name')` / `params()`, found in the text — never run).
 
+#[allow(unused_imports)]
 use crate::expr;
 use crate::js;
 use crate::jv;

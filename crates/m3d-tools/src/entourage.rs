@@ -4,8 +4,9 @@
 //! `cos`, V8's `Math.hypot`, `Math.round` to 0.1 mm, mulberry32. Only the parts are ported (the starter library builds
 //! them); the library item's plan symbol and size are LibraryCraft's.
 
+#[allow(unused_imports)]
+use core::f64::consts::PI;
 use std::collections::HashMap;
-use std::f64::consts::PI;
 
 use cc_m3d::js::{hypot, or, round};
 use cc_m3d::jsmath::JsMath;

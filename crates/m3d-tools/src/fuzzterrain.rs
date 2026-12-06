@@ -4,6 +4,7 @@
 //! repairs the result (the solid checker's problems, info and Fix, and a re-face of the ground plane). Nothing may
 //! panic, hang or run out of memory (M6.36: Fix on a big grid did).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::ops::{add_polygon, rect_pts};
 use cc_m3d::solids::{fix_solid, solid_info, solid_problems};

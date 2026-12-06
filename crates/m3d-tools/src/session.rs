@@ -14,6 +14,7 @@
 //! `{parse: text, unit?}` · `{project: [x, y, z]}` · `{ray: [x, y]}` · `{dims: true}` · `{section: id}` ·
 //! `{app: name, args}` (terrain, stretch, starter).
 
+#[allow(unused_imports)]
 use serde_json::{Map, Value, json};
 
 use cc_m3d::model::Model;
@@ -68,8 +69,8 @@ pub struct Session {
     last_json: Option<(f64, u64)>,
 }
 
-impl std::fmt::Debug for Session {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Session {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Session").field("tools", &self.tools).finish_non_exhaustive()
     }
 }

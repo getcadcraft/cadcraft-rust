@@ -32,6 +32,7 @@
 // counts are JS numbers (f64) by design
 #![allow(clippy::cast_precision_loss)]
 
+#[allow(unused_imports)]
 pub mod bid;
 pub mod clipboard;
 pub mod collate;
@@ -53,6 +54,7 @@ pub mod units;
 
 /// V8's `Math` functions: fdlibm (FreeBSD msun) through `libm` and cc-m3d's port of sin / cos.
 pub mod jsmath {
+    #[allow(unused_imports)]
     #[inline]
     pub fn sin(x: f64) -> f64 {
         cc_m3d::jsmath::fd_sin(x)

@@ -1,6 +1,7 @@
 //! Stage-4 ops for the call-script runner (mirrors `forks/tools/pcdiff/ops-stage4.mjs`): assemblies, exploded views,
 //! kernel plane frames on kernel results passed as data.
 
+#[allow(unused_imports)]
 use crate::asm::{self, Build, Builds};
 use crate::explode::{self, Box3};
 use crate::js;

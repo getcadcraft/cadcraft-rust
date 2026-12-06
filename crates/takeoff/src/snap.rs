@@ -5,7 +5,7 @@
 // Integer arithmetic here is segment indices below the segment cap (MAX_SEGS) and grid cells from finite, clamped coordinates: it cannot overflow, so the crate-wide
 // `arithmetic_side_effects` deny is relaxed for this module only.
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use cc_m3d::js::hypot2;

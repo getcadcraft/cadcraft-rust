@@ -2,6 +2,7 @@
 //! JSON-value versions (which serve the op-script runner), without building a JSON value per point. Points are three
 //! numbers; non-finite ones stay as they are (a JSON value cannot hold them).
 
+#[allow(unused_imports)]
 use crate::def::*;
 use crate::js;
 use crate::model::Model;
@@ -57,7 +58,7 @@ impl Grid {
 pub fn mesh_def_in(model: &mut Model, polys: &[PolyIn], name: Option<&str>, kind: &str, segs: &[[P3; 2]]) -> String {
     let id = model.new_def(kind, name);
     let Some(slot) = model.defs.get_mut(&id) else { return id };
-    let mut d = std::mem::replace(slot, Def::new(&id, kind, ""));
+    let mut d = core::mem::replace(slot, Def::new(&id, kind, ""));
     let mut grid = Grid::new();
     let ring = |d: &mut Def, grid: &mut Grid, pts: &[P3]| -> Option<Vec<f64>> {
         let mut lp: Vec<f64> = Vec::with_capacity(pts.len());

@@ -2,6 +2,7 @@
 //! straight edges between flat faces, shell (Minkowski erosion / dilation), draft on flat faces, threads on round faces,
 //! and threads.js's `threadTool` / `boltSolid` (the helical solids). Same calls in the same order as the JS.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
@@ -10,8 +11,8 @@ use crate::meshfaces::FaceRec;
 use crate::threads;
 use crate::vec::{self as v, V3};
 use cc_manifold::{CrossSection, FillRule, Manifold};
+use core::cell::RefCell;
 use serde_json::Value;
-use std::cell::RefCell;
 use std::rc::Rc;
 
 /// brep.js `findEdge(edges, ref)`: the edge with the same two face names nearest the reference's point; -1 = gone.
@@ -196,12 +197,12 @@ pub fn edge_tools(f: &Value, ctx: &mut Ctx, kind: &str) -> FR<Out> {
             let v1 = v::sub(tb, c);
             let ax = v::norm(v::cross(v0, v1));
             let ang = js::acos(js::max(-1.0, js::min(1.0, v::dot(v0, v1) / (size * size))));
-            let nseg = js::max(2.0, (ang / (2.0 * std::f64::consts::PI) * seg).ceil());
+            let nseg = js::max(2.0, (ang / (2.0 * core::f64::consts::PI) * seg).ceil());
             let nn = js::count(nseg, 1_000_000);
             for i in 1..nn {
                 arc.push(v::add(
                     c,
-                    v::apply_mat(&v::rotation_about([0.0; 3], ax, (ang * js::f(i) / nseg) * 180.0 / std::f64::consts::PI), v0),
+                    v::apply_mat(&v::rotation_about([0.0; 3], ax, (ang * js::f(i) / nseg) * 180.0 / core::f64::consts::PI), v0),
                 ));
             }
             ctx.edge_surfs.push(k::surf_cylinder(&format!("{fid}.blend:{kk}"), c, d, size));
@@ -214,8 +215,8 @@ pub fn edge_tools(f: &Value, ctx: &mut Ctx, kind: &str) -> FR<Out> {
             if mode == "two" {
                 db = n(f, "d2");
             } else if mode == "angle" {
-                let al = n(f, "angle") * std::f64::consts::PI / 180.0;
-                db = size * js::sin(al) / js::sin(std::f64::consts::PI - al - theta);
+                let al = n(f, "angle") * core::f64::consts::PI / 180.0;
+                db = size * js::sin(al) / js::sin(core::f64::consts::PI - al - theta);
             }
             if !(db > 0.0) {
                 return Err(t("model.brep.chamfer_no_fit", &[("size", F::N(size))]));
@@ -268,7 +269,7 @@ pub fn edge_tools(f: &Value, ctx: &mut Ctx, kind: &str) -> FR<Out> {
         let m = union_of(ctx, &fill);
         tools.push(Tool { m, op: "add".into(), surfs: None });
     }
-    let tol_e = 1e-6 * js::max_of(std::iter::once(1.0).chain(ends.iter().map(|&p| v::len(p))));
+    let tol_e = 1e-6 * js::max_of(core::iter::once(1.0).chain(ends.iter().map(|&p| v::len(p))));
     let meet = ends
         .iter()
         .enumerate()
@@ -276,8 +277,10 @@ pub fn edge_tools(f: &Value, ctx: &mut Ctx, kind: &str) -> FR<Out> {
     Ok(Out { tools: Some(tools), warning: meet.then(|| t("kernel.mesh.fillet_approx", &[("what", F::S(label))])), ..Out::default() })
 }
 
+// kernel.js `offsetCache`: eroded / dilated bodies by feature, across rebuilds (insertion order, at most 8).
+// `H` is `Rc<Manifold>`, which is not `Send`, so it cannot live in a static; a `thread_local!` holds it. It is a
+// memo: recomputing is identical, only slower.
 thread_local! {
-    /// kernel.js `offsetCache`: eroded / dilated bodies by feature, across rebuilds (insertion order, at most 8).
     static OFFSET_CACHE: RefCell<Vec<(String, H)>> = const { RefCell::new(Vec::new()) };
 }
 const OFFSET_CACHE_MAX: usize = 8;
@@ -393,7 +396,7 @@ pub fn draft_tools(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let ii = &b.mesh.indices;
     let (mn, mx) = body.bounding_box();
     let size = js::max(1.0, v::len(v::sub(mx, mn)));
-    let a = n(f, "angle") * std::f64::consts::PI / 180.0;
+    let a = n(f, "angle") * core::f64::consts::PI / 180.0;
     let mut cuts: Vec<H> = Vec::new();
     let mut adds: Vec<H> = Vec::new();
     let mut surfs: Vec<Value> = Vec::new();
@@ -564,7 +567,7 @@ pub fn thread_tool(ctx: &mut Ctx, o: &ThreadOpts) -> FR<Option<H>> {
         return Ok(None);
     };
     if let Some((fr, fseg)) = o.face {
-        let lo = fr * js::cos(std::f64::consts::PI / js::max(8.0, fseg));
+        let lo = fr * js::cos(core::f64::consts::PI / js::max(8.0, fseg));
         let eps = 1e-4 * fr;
         let kk = if o.external { 0 } else { 2 };
         let vv = corners.get(kk).map_or(f64::NAN, |c| c[1]);
@@ -716,7 +719,7 @@ pub fn thread_feature(f: &Value, ctx: &mut Ctx) -> FR<Out> {
                 clearance: c,
                 hand,
                 segments: res,
-                outer: (js::max(rr, g.d / 2.0) + 1e-4 * rr) / js::cos(std::f64::consts::PI / res),
+                outer: (js::max(rr, g.d / 2.0) + 1e-4 * rr) / js::cos(core::f64::consts::PI / res),
                 ext0,
                 ext1,
                 face: Some((rr, ctx.resolution_or64())),

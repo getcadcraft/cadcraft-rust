@@ -8,6 +8,7 @@
 //! Where the C++ reads or writes out of bounds (a triangle or merge index past the vertices, `numProp` < 3), this port
 //! changes nothing and returns false; constructing the Manifold then reports the error.
 
+#[allow(unused_imports)]
 use std::collections::BTreeMap;
 
 use crate::Mesh;

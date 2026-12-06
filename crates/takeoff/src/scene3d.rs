@@ -4,7 +4,7 @@
 // Integer arithmetic here is vertex and point indices within the lists built here; the readers cap list sizes: it cannot overflow, so the crate-wide
 // `arithmetic_side_effects` deny is relaxed for this module only.
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ use crate::jsmath::{cos, sin};
 use crate::jv::{self, Obj, n};
 use crate::model::{self, Backouts, Measure, measure_mark};
 use cc_m3d::js::{hypot2, max, min};
-use std::f64::consts::PI;
+use core::f64::consts::PI;
 
 pub const THIN_FT: f64 = 2.0 / 12.0;
 pub const STEP: f64 = PI / 72.0;
@@ -183,12 +183,12 @@ fn prism_mesh(outer: &[V2], holes: &[Vec<V2>], z0: f64, z1: f64) -> Mesh {
         let [ia, ib, ic] = tri else { continue };
         let (Some(a), Some(mut b), Some(mut c)) = (all.get(*ia).copied(), all.get(*ib).copied(), all.get(*ic).copied()) else { continue };
         if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0.0 {
-            std::mem::swap(&mut b, &mut c);
+            core::mem::swap(&mut b, &mut c);
         }
         m.tris.extend_from_slice(&[a[0], a[1], z1, b[0], b[1], z1, c[0], c[1], z1]);
         m.tris.extend_from_slice(&[a[0], a[1], z0, c[0], c[1], z0, b[0], b[1], z0]);
     }
-    for r in std::iter::once(outer).chain(holes.iter().map(Vec::as_slice)) {
+    for r in core::iter::once(outer).chain(holes.iter().map(Vec::as_slice)) {
         for i in 0..r.len() {
             let (Some(a), Some(b)) = (r.get(i), r.get((i + 1) % r.len())) else { continue };
             quad(&mut m.tris, a, b, z0, z1);

@@ -5,6 +5,7 @@
 //! push through a solid opens a hole), and a region newly closed by the new edge becomes a face. Loops inside faces
 //! become holes.
 
+#[allow(unused_imports)]
 use crate::def::*;
 use crate::js;
 use crate::jsmath::JsMath;
@@ -532,7 +533,7 @@ pub fn cleanup(def: &mut Def) -> bool {
     }
     for fid in def.faces.key_vec() {
         // the loops are taken out while they are checked (and put back: the face keeps its place)
-        let Some(loops0) = def.faces.get_mut(fid).map(|f| std::mem::take(&mut f.loops)) else { continue };
+        let Some(loops0) = def.faces.get_mut(fid).map(|f| core::mem::take(&mut f.loops)) else { continue };
         enum St {
             Keep,
             Short(Vec<f64>),
@@ -668,7 +669,7 @@ pub fn heal_collinear(def: &mut Def, vids: &[f64]) {
 /// degrees or less (0 = flat), hard when more; other edges are left as they are. → how many changed.
 pub fn soften_edges(def: &mut Def, eids: &[f64], deg: f64) -> f64 {
     let ef = edge_faces(def);
-    let cos = ((js::max(0.0, js::min(180.0, deg)) * std::f64::consts::PI) / 180.0).jcos();
+    let cos = ((js::max(0.0, js::min(180.0, deg)) * core::f64::consts::PI) / 180.0).jcos();
     let mut n = 0.0;
     for &eid in eids {
         let Some(e) = def.edges.get(eid) else { continue };

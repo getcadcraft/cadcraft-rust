@@ -1,5 +1,6 @@
 //! JavaScript number semantics used here (the kernel's `cc_m3d::js`, plus `Math.min` / `Math.max` of a list).
 
+#[allow(unused_imports)]
 pub use cc_m3d::js::{hypot, hypot2, hypot3, is_integer, num_str, or, round, sign, to_fixed, trim, truthy};
 
 /// `Math.max(a, b)` (NaN wins; +0 beats −0).

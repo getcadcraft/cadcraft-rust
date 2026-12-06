@@ -6,6 +6,7 @@
 //! Studies: no workspace registers a study reader in this port yet, so a file carrying studies is refused with the JS's
 //! "study data that this PartCraft does not read" message (what the JS does with only part.js loaded).
 
+#[allow(unused_imports)]
 use crate::bom;
 use crate::configs;
 use crate::form;

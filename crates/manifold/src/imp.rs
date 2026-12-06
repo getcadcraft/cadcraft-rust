@@ -5,9 +5,9 @@
 //! impl.h / impl.cpp / properties.cpp: `Manifold::Impl`, the halfedge mesh, and the parts of it the boolean uses
 //! (halfedge creation, coplanar faces, vertex pseudo-normals, bounding box, epsilon, mesh IDs).
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+use core::sync::atomic::{AtomicU32, Ordering};
+#[allow(unused_imports)]
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::Status;
 use crate::collider::Collider;

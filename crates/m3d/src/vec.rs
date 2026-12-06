@@ -2,6 +2,7 @@
 //! column-major order (as three.js and glTF), so `m[12..15]` is the translation. Model space is Z up, lengths in
 //! metres. Every function keeps the JS's order of floating-point operations.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::jsmath::JsMath;
 

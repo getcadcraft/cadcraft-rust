@@ -2,6 +2,7 @@
 //! length / area / volume text the model's numbers are shown with. (The value box's parser, parseLength / parseValue,
 //! belongs to the tools layer and is not ported here.)
 
+#[allow(unused_imports)]
 use crate::i18n::t;
 use crate::js;
 

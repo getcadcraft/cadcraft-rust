@@ -2,6 +2,7 @@
 //! the camera keeps Z up and cannot roll, so a straight-down or straight-up view is tilted by 0.0002 rad toward the
 //! wanted screen-up. The cube's drawing, animation and DOM stay in the UI.
 
+#[allow(unused_imports)]
 use cc_m3d::vec::{P3, cross, len};
 
 use crate::camera::Camera;

@@ -12,7 +12,7 @@
 //! Integer coordinates are within Clipper's range (±2^61) after scaling, so their sums and differences never overflow;
 //! derived values (rounded projections) use wrapping arithmetic where the C++ would be undefined.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::collections::BinaryHeap;
 
 use super::sort::libcxx_sort;
@@ -2867,8 +2867,8 @@ mod tests {
         ];
         for c in &cases {
             for fr in [FillRule::EvenOdd, FillRule::NonZero, FillRule::Positive, FillRule::Negative] {
-                let _ = boolean_op_d(ClipType::Union, fr, std::slice::from_ref(c), &[], 8);
-                let _ = boolean_op_d(ClipType::Intersection, fr, &[sq(0.0, 0.0, 1.0)], std::slice::from_ref(c), 8);
+                let _ = boolean_op_d(ClipType::Union, fr, core::slice::from_ref(c), &[], 8);
+                let _ = boolean_op_d(ClipType::Intersection, fr, &[sq(0.0, 0.0, 1.0)], core::slice::from_ref(c), 8);
             }
         }
     }

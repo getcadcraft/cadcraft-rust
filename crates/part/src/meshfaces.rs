@@ -4,6 +4,7 @@
 //! mesh edges between two faces are chained into edge records (line / circle / curve) with brep.js's shapes.
 //! Map iteration follows JS insertion order; edge segments are stored as f32 (a Float32Array in the JS).
 
+#[allow(unused_imports)]
 use crate::faces::Mesh;
 use crate::js;
 use crate::jv;
@@ -385,7 +386,7 @@ fn find(parent: &mut [usize], mut x: usize) -> usize {
 
 /// `namedFaces(mesh, triTool, toolSurfs, { segments })`.
 pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segments: f64) -> Named {
-    let sag = 1.5 * (1.0 - js::cos(std::f64::consts::PI / js::max(8.0, segments)));
+    let sag = 1.5 * (1.0 - js::cos(core::f64::consts::PI / js::max(8.0, segments)));
     let nt = m.tri_count();
     let pt = |i: usize| m.point(i);
     let mut lo = [f64::INFINITY; 3];
@@ -686,7 +687,7 @@ pub fn named_faces(m: &Mesh, tri_tool: &[i64], tool_surfs: &[Vec<Surf>], segment
                 fra.and_then(|f| f.name.clone()).unwrap_or_else(|| "?".into()),
                 frb.and_then(|f| f.name.clone()).unwrap_or_else(|| "?".into()),
             ];
-            if js::cmp16(&names[0], &names[1]) == std::cmp::Ordering::Greater {
+            if js::cmp16(&names[0], &names[1]) == core::cmp::Ordering::Greater {
                 names.swap(0, 1);
             }
             let p_first = pts.first().copied().unwrap_or([f64::NAN; 3]);

@@ -12,6 +12,7 @@
 //! Ids are JS numbers handed out by `next++` (so f64 here, exactly as the JS counts). The edge-key cache `_ek` is
 //! kept the JS way: built on first use, then kept up by eAdd / eRemove only.
 
+#[allow(unused_imports)]
 use crate::dense::VAdj;
 use crate::earcut::earcut;
 use crate::omap::{FxMap, IdMap, OMap, kb};
@@ -483,13 +484,22 @@ pub fn vert_faces(def: &Def) -> VAdj<'_> {
     VAdj::build(&def.verts, &pairs, true)
 }
 
+// Per-thread, as on the host: the port runs one thread today, so this is a global there.
 thread_local! {
-    static PLAIN_TRIS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PLAIN_TRIS: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+fn plain_tris_get() -> bool {
+    PLAIN_TRIS.with(core::cell::Cell::get)
+}
+
+fn plain_tris_replace(v: bool) -> bool {
+    PLAIN_TRIS.with(|c| c.replace(v))
 }
 
 /// Is this thread inside [`with_plain_face_tris`]? (Work handed to other threads takes the mode with it.)
 pub fn plain_face_tris() -> bool {
-    PLAIN_TRIS.with(std::cell::Cell::get)
+    plain_tris_get()
 }
 
 /// Run `f` with [`face_tris`] as the copy of m3d/model.js that CadCraft 0.5 bundles has it: every face through earcut,
@@ -498,10 +508,10 @@ pub fn with_plain_face_tris<R>(f: impl FnOnce() -> R) -> R {
     struct Reset(bool);
     impl Drop for Reset {
         fn drop(&mut self) {
-            PLAIN_TRIS.with(|c| c.set(self.0));
+            plain_tris_replace(self.0);
         }
     }
-    let _reset = Reset(PLAIN_TRIS.with(|c| c.replace(true)));
+    let _reset = Reset(plain_tris_replace(true));
     f()
 }
 
@@ -515,7 +525,7 @@ pub fn face_tris(def: &Def, f: &Face) -> Vec<[f64; 3]> {
     // both halves facing front
     if let [l] = f.loops.as_slice()
         && (l.len() == 3 || l.len() == 4)
-        && !PLAIN_TRIS.with(std::cell::Cell::get)
+        && !plain_tris_get()
     {
         if let [a, b, c] = l.as_slice() {
             return vec![[*a, *b, *c]];

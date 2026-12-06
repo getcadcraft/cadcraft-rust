@@ -1,6 +1,7 @@
 //! Move / copy, Rotate and Scale (with the 0.4 M16 grips), and their Blender-style starts (grab, turn, resize).
 
-use std::cell::RefCell;
+use core::cell::RefCell;
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_m3d::Error;
@@ -466,7 +467,7 @@ impl RotateTool {
             Ok(())
         })?;
         t.host.changed();
-        t.host.vcb(t0("m3d.vcb.angle"), to_fixed(a * 180.0 / std::f64::consts::PI, 1));
+        t.host.vcb(t0("m3d.vcb.angle"), to_fixed(a * 180.0 / core::f64::consts::PI, 1));
         Ok(())
     }
     fn start_at(&mut self, t: &mut Tools, c: P3, ev: &Ev) -> Res<()> {
@@ -566,7 +567,7 @@ impl ToolImpl for RotateTool {
             Value::Len { num: Some(n), .. } => *n,
             _ => return Ok(Ret::False),
         };
-        self.apply(t, deg * std::f64::consts::PI / 180.0)?;
+        self.apply(t, deg * core::f64::consts::PI / 180.0)?;
         self.finish(t)?;
         Ok(Ret::True)
     }
@@ -624,7 +625,7 @@ impl ClickTool for RotateTool {
             return Ok(());
         }
         let v = norm(sub(q, self.c));
-        let pi = std::f64::consts::PI;
+        let pi = core::f64::consts::PI;
         let mut a = libm::atan2(dot(cross(self.reff, v), self.n), dot(self.reff, v));
         let step = pi / 12.0;
         let snapped = round(a / step) * step;
