@@ -1,0 +1,30 @@
+[package]
+name = "cadcraft-egui-serenity"
+description = "softgl spike: the real CadCraft interface (egui, all apps including the 3D ones) in a SerenityOS window, drawn by Mesa's software OpenGL and shown through the LibGUI shim."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 7
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "cadcraft-egui"
+path = "src/main.rs"
+
+# everything is SerenityOS-only: elsewhere the binary is a one-line notice (the desktop app is the host there)
+[target.'cfg(target_os = "serenity")'.dependencies]
+cc-ui-egui.workspace = true
+cc-render = { workspace = true, features = ["gpu"] }
+cc-serenity-gui.workspace = true
+cc-osmesa = { path = "../../crates/osmesa" }
+egui = { version = "0.37", default-features = false }
+egui_kittest = { version = "0.37", default-features = false, features = ["wgpu"] }
+egui-wgpu = { version = "0.37", default-features = false }

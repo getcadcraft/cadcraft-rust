@@ -34,21 +34,21 @@
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 
 pub mod assertion;
-#[cfg(not(target_os = "serenity"))]
-pub mod client;
+pub mod client; // softgl spike: builds on SerenityOS now that std is there
 pub mod crypto;
 pub mod doc;
 pub mod envelope;
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(not(target_os = "serenity"))]
 pub mod mdns;
+#[cfg(target_os = "serenity")]
+#[path = "mdns_serenity.rs"]
+pub mod mdns; // softgl spike: a stand-in with the same names
 pub mod msgpack;
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg(not(target_os = "serenity"))]
-pub mod net;
+pub mod net; // softgl spike: un-gated for SerenityOS
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg(not(target_os = "serenity"))]
-pub mod server;
+pub mod server; // softgl spike: un-gated for SerenityOS
 pub mod session;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ws;

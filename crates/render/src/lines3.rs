@@ -178,7 +178,7 @@ impl LinePass {
                     stencil: wgpu::StencilState::default(),
                     bias: wgpu::DepthBiasState::default(),
                 }),
-                multisample: wgpu::MultisampleState { count: crate::mesh3d::SAMPLES, mask: !0, alpha_to_coverage_enabled: false },
+                multisample: wgpu::MultisampleState { count: crate::mesh3d::samples(), mask: !0, alpha_to_coverage_enabled: false },
                 multiview_mask: None,
                 cache: None,
             })
@@ -219,9 +219,9 @@ impl LinePass {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("cc3 lines"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.msaa,
+                    view: target.attachment().0,
                     depth_slice: None,
-                    resolve_target: Some(&target.view),
+                    resolve_target: target.attachment().1,
                     ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {

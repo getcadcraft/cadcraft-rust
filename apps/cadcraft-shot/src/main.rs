@@ -80,7 +80,7 @@ fn load(app: &mut UiApp, src: &str) -> Result<(), String> {
 }
 
 fn harness<'a>(app: UiApp, w: f32, h: f32) -> egui_kittest::Harness<'a, UiApp> {
-    let rs = egui_kittest::wgpu::create_render_state(egui_kittest::wgpu::default_wgpu_setup(), egui_wgpu_options());
+    let rs = egui_kittest::wgpu::create_render_state(wgpu_setup(), egui_wgpu_options());
     cc_ui_egui::install_gpu(&rs);
     let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs);
     egui_kittest::Harness::builder()
@@ -100,12 +100,68 @@ fn harness<'a>(app: UiApp, w: f32, h: f32) -> egui_kittest::Harness<'a, UiApp> {
         )
 }
 
+/// Where the wgpu device comes from. softgl spike: on SerenityOS (always) and with CC_OSMESA set (a build with
+/// `--features osmesa`), Mesa's off-screen software OpenGL; otherwise what the harness picks.
+fn wgpu_setup() -> egui_wgpu::WgpuSetup {
+    #[cfg(any(target_os = "serenity", feature = "osmesa"))]
+    if cfg!(target_os = "serenity") || std::env::var_os("CC_OSMESA").is_some() {
+        let limits = egui_wgpu::wgpu::Limits { max_texture_dimension_2d: 8192, ..egui_wgpu::wgpu::Limits::downlevel_webgl2_defaults() };
+        match cc_osmesa::open(limits) {
+            Ok(gl) => {
+                eprintln!("OpenGL: {} · {}", gl.renderer, gl.version);
+                return egui_wgpu::WgpuSetup::Existing(egui_wgpu::WgpuSetupExisting {
+                    instance: gl.instance,
+                    adapter: gl.adapter,
+                    device: gl.device,
+                    queue: gl.queue,
+                });
+            }
+            Err(e) => {
+                eprintln!("software OpenGL: {e}");
+                std::process::exit(3);
+            }
+        }
+    }
+    egui_kittest::wgpu::default_wgpu_setup()
+}
+
 fn egui_wgpu_options() -> egui_wgpu::RendererOptions {
     egui_wgpu::RendererOptions::PREDICTABLE
 }
 
+// softgl spike: a fresh frame-sized block of memory is very expensive on SerenityOS (measured); keep large blocks.
+#[cfg(any(target_os = "serenity", feature = "osmesa"))]
+#[global_allocator]
+static ALLOC: cc_osmesa::ReuseLarge = cc_osmesa::ReuseLarge;
+
+/// softgl spike: with CC_LOG set, wgpu's warnings and errors go to stderr (shader translation failures are otherwise silent).
+struct StderrLog;
+impl log::Log for StderrLog {
+    fn enabled(&self, m: &log::Metadata<'_>) -> bool {
+        m.level() <= log::Level::Warn
+    }
+    fn log(&self, r: &log::Record<'_>) {
+        if self.enabled(r.metadata()) {
+            eprintln!("[{} {}] {}", r.level(), r.target(), r.args());
+        }
+    }
+    fn flush(&self) {}
+}
+static STDERR_LOG: StderrLog = StderrLog;
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if cfg!(target_os = "serenity") || std::env::var_os("CC_LOG").is_some() {
+        let _ = log::set_logger(&STDERR_LOG);
+        log::set_max_level(log::LevelFilter::Warn);
+    }
+    // softgl spike: a software OpenGL without multisampling (Mesa softpipe) draws the 3D view only without it
+    if cfg!(target_os = "serenity") || std::env::var_os("CC_NO_MSAA").is_some() {
+        cc_render::mesh3d::set_multisampling(false);
+    }
+    if let Some(level) = std::env::var("CC_3D_LITE").ok().and_then(|v| v.parse().ok()) {
+        cc_render::mesh3d::set_lite(level);
+    }
     // --lang es-MX (or CADCRAFT_LANG): the language of every app, set before anything opens
     if let Some(l) = arg(&args, "--lang").or_else(|| std::env::var("CADCRAFT_LANG").ok()).and_then(|v| cc_lang::Locale::parse(&v)) {
         cc_lang::set(l);
@@ -699,7 +755,7 @@ fn demo3d(args: &[String]) -> Result<(), String> {
         .unwrap_or((1200.0, 800.0));
     let origin = if args.iter().any(|a| a == "--survey") { [500_000.0, 4_000_000.0, 120.0] } else { [0.0; 3] };
     let scene = demo_scene(n, origin);
-    let rs = egui_kittest::wgpu::create_render_state(egui_kittest::wgpu::default_wgpu_setup(), egui_wgpu_options());
+    let rs = egui_kittest::wgpu::create_render_state(wgpu_setup(), egui_wgpu_options());
     cc_ui_egui::install_gpu(&rs);
     let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs);
     let mut hs = egui_kittest::Harness::builder().with_size(egui::vec2(w, h)).with_pixels_per_point(1.0).renderer(renderer).build_ui_state(
@@ -718,8 +774,12 @@ fn demo3d(args: &[String]) -> Result<(), String> {
         hs.state_mut().cam.orbit(9.0, 2.0);
         let t = Instant::now();
         hs.step();
+        let stepped = t.elapsed().as_secs_f64() * 1000.0;
         hs.render()?;
         times.push(t.elapsed().as_secs_f64() * 1000.0);
+        if std::env::var_os("CC_FRAME_SPLIT").is_some() {
+            eprintln!("frame: interface step {stepped:.1} ms, draw and read back {:.1} ms", t.elapsed().as_secs_f64() * 1000.0 - stepped);
+        }
     }
     times.sort_by(f64::total_cmp);
     let best = times.first().copied().unwrap_or(f64::NAN);

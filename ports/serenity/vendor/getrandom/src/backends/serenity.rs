@@ -1,21 +1,18 @@
-//! SerenityOS: `getentropy` from LibC (limited to 256 bytes per call, so chunks).
+//! SerenityOS: `arc4random_buf` from LibC.
 use core::mem::MaybeUninit;
 
 use crate::Error;
 
 unsafe extern "C" {
-    fn getentropy(buf: *mut u8, len: usize) -> i32;
+    fn arc4random_buf(buf: *mut core::ffi::c_void, len: usize);
 }
 
+// softgl spike: the PR's version called `getentropy`, which SerenityOS's LibC (e70c5343) neither declares nor
+// exports, so any program that actually draws random bytes failed to link ("undefined symbol: getentropy").
+// `arc4random_buf` is in LibC's stdlib.h, takes any length and cannot fail.
 pub fn fill_inner(dest: &mut [MaybeUninit<u8>]) -> Result<(), Error> {
-    for chunk in dest.chunks_mut(256) {
-        // SAFETY: `chunk` is valid for writes of `chunk.len()` bytes; `getentropy` writes exactly that many
-        // on success and returns non-zero otherwise.
-        let rc = unsafe { getentropy(chunk.as_mut_ptr().cast::<u8>(), chunk.len()) };
-        if rc != 0 {
-            return Err(Error::UNEXPECTED);
-        }
-    }
+    // SAFETY: `dest` is valid for writes of `dest.len()` bytes; `arc4random_buf` writes exactly that many.
+    unsafe { arc4random_buf(dest.as_mut_ptr().cast(), dest.len()) };
     Ok(())
 }
 

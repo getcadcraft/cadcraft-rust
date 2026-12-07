@@ -1,0 +1,28 @@
+[package]
+name = "cc-osmesa"
+description = "softgl spike: a wgpu device on Mesa's off-screen software OpenGL (OSMesa), for hosts with no GPU API (SerenityOS)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 6
+
+# The workspace lints forbid `unsafe`; this crate is the C ABI to libOSMesa and nothing else, so it declares its own
+# (the way cc-serenity-gui does).
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+
+# no test binary: it would need libOSMesa at link time on every host
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+wgpu = { version = "30", default-features = false, features = ["wgsl", "gles", "std"] }
+pollster = "0.4"

@@ -476,7 +476,10 @@ impl PicArray {
         let layers = layers.clamp(1, PIC_MAX_LAYERS);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("cc3 pictures"),
-            size: wgpu::Extent3d { width: side, height: side, depth_or_array_layers: layers },
+            // softgl spike: never a single layer. On an OpenGL below 4.3 (no texture views: Mesa softpipe, WebGL2-class
+            // devices) wgpu makes a one-layer texture a plain 2D texture, the shader's texture_2d_array then cannot be
+            // bound, and every face draw fails with GL_INVALID_OPERATION. The second layer is never read.
+            size: wgpu::Extent3d { width: side, height: side, depth_or_array_layers: layers.max(2) },
             mip_level_count: side.ilog2() + 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -526,7 +529,60 @@ pub struct Target3 {
 
 /// The colour format of [`Target3`].
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-pub(crate) const SAMPLES: u32 = 4;
+/// Samples per pixel of the 3D target: 4 where the device multisamples, 1 where it cannot (softgl spike: Mesa's
+/// softpipe reports GL_MAX_SAMPLES 1, and a 4-sample target there draws nothing). The host sets it once, before the
+/// first [`Target3`] and the first pipeline are made.
+static SAMPLES_NOW: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(4);
+
+/// Use multisampling (the default) or not; call before any 3D target or pipeline exists.
+pub fn set_multisampling(on: bool) {
+    SAMPLES_NOW.store(if on { 4 } else { 1 }, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// How much per-pixel work the face shader does (softgl spike, for software OpenGL that interprets shaders, where
+/// the full shader costs about a microsecond per pixel): 0 = all of it; 1 = textures without anisotropic filtering;
+/// 2 = also textures read only on textured faces, at their full-size level; 3 = also one shadow tap instead of nine.
+/// Set before the first pipeline is made.
+static LITE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_lite(level: u32) {
+    LITE.store(level.min(3), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn lite() -> u32 {
+    LITE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The face shader for the current [`set_lite`] level.
+fn shader_source() -> String {
+    let mut src = include_str!("shader3d.wgsl").to_string();
+    let swap = |src: &mut String, old: &str, new: &str| {
+        assert!(src.matches(old).count() == 1, "shader3d.wgsl changed: {old}");
+        *src = src.replace(old, new);
+    };
+    if lite() >= 2 {
+        swap(&mut src, "    let mt = textureSample(mtex, msamp, v.uvl.xy, clamp(layer, 0, 4095));\n", "");
+        swap(&mut src, "    let pt = textureSample(ptex, msamp, v.uvl.xy, max(layer - 4096, 0));\n", "");
+        swap(&mut src, "    let texel = select(mt, pt, layer >= 4096);\n", "");
+        swap(
+            &mut src,
+            "        own = texel.rgb;\n",
+            "        if layer >= 4096 {\n            own = textureSampleLevel(ptex, msamp, v.uvl.xy, layer - 4096, 0.0).rgb;\n        } else {\n            own = textureSampleLevel(mtex, msamp, v.uvl.xy, clamp(layer, 0, 4095), 0.0).rgb;\n        }\n",
+        );
+    }
+    if lite() >= 3 {
+        swap(
+            &mut src,
+            "    for (var i = -1; i <= 1; i++) {\n        for (var j = -1; j <= 1; j++) {\n            s += textureSampleCompareLevel(smap, ssamp, uv + vec2<f32>(f32(i), f32(j)) * fr.sh.z, z);\n        }\n    }\n    return s / 9.0;\n",
+            "    s = textureSampleCompareLevel(smap, ssamp, uv, z);\n    return s;\n",
+        );
+    }
+    src
+}
+
+pub(crate) fn samples() -> u32 {
+    SAMPLES_NOW.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 impl Target3 {
     pub fn new(device: &wgpu::Device, width: u32, height: u32) -> Target3 {
@@ -544,23 +600,28 @@ impl Target3 {
                 view_formats: &[],
             })
         };
-        let msaa = tex("cc3 msaa", TARGET_FORMAT, SAMPLES, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let samples = samples();
         let color = tex(
             "cc3 color",
             TARGET_FORMAT,
             1,
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
         );
-        let depth = tex("cc3 depth", wgpu::TextureFormat::Depth32Float, SAMPLES, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let depth = tex("cc3 depth", wgpu::TextureFormat::Depth32Float, samples, wgpu::TextureUsages::RENDER_ATTACHMENT);
         let view = color.create_view(&wgpu::TextureViewDescriptor::default());
-        Target3 {
-            width,
-            height,
-            msaa: msaa.create_view(&wgpu::TextureViewDescriptor::default()),
-            view,
-            color,
-            depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
-        }
+        // without multisampling the passes draw straight into the colour texture: `msaa` is then that same view
+        let msaa = if samples > 1 {
+            tex("cc3 msaa", TARGET_FORMAT, samples, wgpu::TextureUsages::RENDER_ATTACHMENT)
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        } else {
+            view.clone()
+        };
+        Target3 { width, height, msaa, view, color, depth: depth.create_view(&wgpu::TextureViewDescriptor::default()) }
+    }
+
+    /// The colour attachment of a 3D pass and what it resolves into (nothing when there is no multisampling).
+    pub(crate) fn attachment(&self) -> (&wgpu::TextureView, Option<&wgpu::TextureView>) {
+        if samples() > 1 { (&self.msaa, Some(&self.view)) } else { (&self.view, None) }
     }
 }
 
@@ -673,7 +734,7 @@ impl Renderer3 {
     pub fn new(device: &wgpu::Device) -> Renderer3 {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cc 3d shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shader3d.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(shader_source().into()),
         });
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("cc3 frame"),
@@ -767,7 +828,7 @@ impl Renderer3 {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            anisotropy_clamp: 8,
+            anisotropy_clamp: if lite() >= 1 { 1 } else { 8 },
             ..Default::default()
         });
         let shadow_tex = device.create_texture(&wgpu::TextureDescriptor {
@@ -807,7 +868,7 @@ impl Renderer3 {
         let vert_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 11 => Float32x3];
         let edge_attrs = wgpu::vertex_attr_array![0 => Float32x3];
         let edge_col_attrs = wgpu::vertex_attr_array![0 => Float32x3, 2 => Unorm8x4];
-        let ms = wgpu::MultisampleState { count: SAMPLES, mask: !0, alpha_to_coverage_enabled: false };
+        let ms = wgpu::MultisampleState { count: samples(), mask: !0, alpha_to_coverage_enabled: false };
         let depth = |write: bool, cmp: wgpu::CompareFunction| {
             Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
@@ -1127,9 +1188,9 @@ impl Renderer3 {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("cc3"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.msaa,
+                    view: target.attachment().0,
                     depth_slice: None,
-                    resolve_target: Some(&target.view),
+                    resolve_target: target.attachment().1,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color {
                             r: f64::from(bg[0]),

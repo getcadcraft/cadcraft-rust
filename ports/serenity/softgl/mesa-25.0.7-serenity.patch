@@ -1,0 +1,400 @@
+--- a/include/drm-uapi/drm.h	2025-05-28 09:20:23.000000000 -0600
++++ b/include/drm-uapi/drm.h	2026-12-07 10:54:13.857942204 -0700
+@@ -44,7 +44,11 @@
+ #else /* One of the BSDs */
+ 
+ #include <stdint.h>
++#if defined(__serenity__) /* softgl: no DRM here; only the format constants of drm_fourcc.h are used */
++#include <sys/ioctl.h>
++#else
+ #include <sys/ioccom.h>
++#endif
+ #include <sys/types.h>
+ typedef int8_t   __s8;
+ typedef uint8_t  __u8;
+--- a/src/c11/impl/threads_posix.c	2025-05-28 09:20:23.000000000 -0600
++++ b/src/c11/impl/threads_posix.c	2026-12-07 09:52:32.307513969 -0700
+@@ -19,7 +19,7 @@
+     Use pthread_mutex_timedlock() for `mtx_timedlock()'
+     Otherwise use mtx_trylock() + *busy loop* emulation.
+ */
+-#if !defined(__CYGWIN__) && !defined(__APPLE__) && !defined(__NetBSD__)
++#if !defined(__CYGWIN__) && !defined(__APPLE__) && !defined(__NetBSD__) && !defined(__serenity__) /* SerenityOS port (softgl spike) */
+ #define EMULATED_THREADS_USE_NATIVE_TIMEDLOCK
+ #endif
+ 
+--- a/src/gallium/auxiliary/gallivm/lp_bld_misc.cpp	2025-05-28 09:20:23.000000000 -0600
++++ b/src/gallium/auxiliary/gallivm/lp_bld_misc.cpp	2026-12-07 10:46:59.363490349 -0700
+@@ -631,12 +631,89 @@
+    ShaderMemoryManager::freeGeneratedCode(code);
+ }
+ 
++#ifdef __serenity__
++#include <errno.h>
++#include <serenity.h>
++#include <sys/mman.h>
++#include <unistd.h>
++namespace {
++
++/* See ports/serenity/softgl/README.md for the measurements behind this. */
++class SerenityCodeMapper final : public llvm::SectionMemoryManager::MemoryMapper {
++   static constexpr uintptr_t page = 4096;
++
++public:
++   llvm::sys::MemoryBlock
++   allocateMappedMemory(llvm::SectionMemoryManager::AllocationPurpose, size_t bytes,
++                        const llvm::sys::MemoryBlock *const near, unsigned, std::error_code &ec) override
++   {
++      ec = std::error_code();
++      size_t size = (bytes + page - 1) & ~(page - 1);
++      /* keep sections close together: generated code reaches its data with 32-bit offsets */
++      void *hint = near && near->base() ? (char *)near->base() + near->allocatedSize() : nullptr;
++      void *p = mmap(hint, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++      if (p == MAP_FAILED) {
++         ec = std::error_code(errno, std::generic_category());
++         return llvm::sys::MemoryBlock();
++      }
++      return llvm::sys::MemoryBlock(p, size);
++   }
++
++   std::error_code
++   protectMappedMemory(const llvm::sys::MemoryBlock &block, unsigned flags) override
++   {
++      if (!block.base() || !block.allocatedSize())
++         return std::error_code();
++      uintptr_t start = (uintptr_t)block.base() & ~(page - 1);
++      uintptr_t end = ((uintptr_t)block.base() + block.allocatedSize() + page - 1) & ~(page - 1);
++      size_t len = end - start;
++      if (!(flags & llvm::sys::Memory::MF_EXEC)) {
++         int prot = PROT_READ | ((flags & llvm::sys::Memory::MF_WRITE) ? PROT_WRITE : 0);
++         return mprotect((void *)start, len, prot) ? std::error_code(errno, std::generic_category()) : std::error_code();
++      }
++      int fd = anon_create(len, 0);
++      if (fd < 0)
++         return std::error_code(errno, std::generic_category());
++      void *w = mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++      if (w == MAP_FAILED) {
++         int e = errno;
++         close(fd);
++         return std::error_code(e, std::generic_category());
++      }
++      memcpy(w, (void *)start, len);
++      munmap(w, len);
++      /* MAP_FIXED replaces the read/write pages that held the code while it was being written */
++      void *x = mmap((void *)start, len, PROT_READ | PROT_EXEC, MAP_SHARED | MAP_FIXED, fd, 0);
++      int e = errno;
++      close(fd);
++      if (x == MAP_FAILED)
++         return std::error_code(e, std::generic_category());
++      return std::error_code();
++   }
++
++   std::error_code
++   releaseMappedMemory(llvm::sys::MemoryBlock &block) override
++   {
++      if (block.base() && munmap(block.base(), block.allocatedSize()))
++         return std::error_code(errno, std::generic_category());
++      return std::error_code();
++   }
++};
++
++} // namespace
++#endif /* __serenity__ */
++
+ extern "C"
+ LLVMMCJITMemoryManagerRef
+ lp_get_default_memory_manager()
+ {
+    BaseMemoryManager *mm;
++#ifdef __serenity__
++   static SerenityCodeMapper serenity_mapper;
++   mm = new llvm::SectionMemoryManager(&serenity_mapper);
++#else
+    mm = new llvm::SectionMemoryManager();
++#endif
+    return reinterpret_cast<LLVMMCJITMemoryManagerRef>(mm);
+ }
+ 
+--- a/src/util/detect_os.h	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/detect_os.h	2026-12-07 09:51:15.708481795 -0700
+@@ -91,6 +91,12 @@
+ #define DETECT_OS_POSIX 1
+ #endif
+ 
++/* SerenityOS port (softgl spike) */
++#if defined(__serenity__)
++#define DETECT_OS_SERENITY 1
++#define DETECT_OS_POSIX 1
++#endif
++
+ 
+ /*
+  * Make sure DETECT_OS_* are always defined, so that they can be used with #if
+@@ -134,6 +140,9 @@
+ #ifndef DETECT_OS_SOLARIS
+ #define DETECT_OS_SOLARIS 0
+ #endif
++#ifndef DETECT_OS_SERENITY
++#define DETECT_OS_SERENITY 0
++#endif
+ #ifndef DETECT_OS_POSIX
+ #define DETECT_OS_POSIX 0
+ #endif
+--- a/src/util/memstream.c	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/memstream.c	2026-12-07 09:52:32.309018087 -0700
+@@ -63,6 +63,14 @@
+    }
+ 
+    return success;
++#elif defined(__serenity__) /* SerenityOS port (softgl spike) */
++   FILE *const f = tmpfile();
++   *bufp = NULL;
++   *sizep = 0;
++   mem->f = f;
++   mem->bufp = bufp;
++   mem->sizep = sizep;
++   return f != NULL;
+ #else
+    FILE *const f = open_memstream(bufp, sizep);
+    mem->f = f;
+@@ -70,7 +78,7 @@
+ #endif
+ }
+ 
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__serenity__) /* SerenityOS port (softgl spike) */
+ static void
+ u_memstream_update_buffer(struct u_memstream *mem)
+ {
+@@ -84,6 +92,7 @@
+       fseek(f, 0, SEEK_SET);
+       fread(*mem->bufp, 1, size, f);
+       (*mem->bufp)[size] = '\0';
++      fseek(f, 0, SEEK_END); /* SerenityOS port (softgl spike) */
+    }
+    *mem->sizep = size;
+ }
+@@ -97,6 +106,8 @@
+ #ifdef _WIN32
+    u_memstream_update_buffer(mem);
+    remove(mem->temp);
++#elif defined(__serenity__) /* SerenityOS port (softgl spike) */
++   u_memstream_update_buffer(mem);
+ #endif
+ 
+    fclose(f);
+@@ -105,7 +116,7 @@
+ int
+ u_memstream_flush(struct u_memstream *mem)
+ {
+-#ifndef _WIN32
++#if !defined(_WIN32) && !defined(__serenity__) /* SerenityOS port (softgl spike) */
+    return fflush(mem->f);
+ #else
+    u_memstream_update_buffer(mem);
+--- a/src/util/memstream.h	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/memstream.h	2026-12-07 09:52:32.308114139 -0700
+@@ -46,9 +46,11 @@
+ struct u_memstream
+ {
+    FILE *f;
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__serenity__) /* SerenityOS port (softgl spike) */
+    char **bufp;
+    size_t *sizep;
++#endif
++#ifdef _WIN32
+    char temp[PATH_MAX];
+ #endif
+ };
+--- a/src/util/os_memory_aligned.h	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/os_memory_aligned.h	2026-12-07 11:27:42.331780320 -0700
+@@ -48,7 +48,20 @@
+ }
+ 
+ 
+-#if defined(HAVE_POSIX_MEMALIGN)
++#if defined(__serenity__)
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++void *os_serenity_malloc_aligned(size_t size, size_t alignment);
++void os_serenity_free_aligned(void *ptr);
++#ifdef __cplusplus
++}
++#endif
++#define os_malloc_aligned(_size, _alignment) os_serenity_malloc_aligned(_size, _alignment)
++#define os_free_aligned(_ptr) os_serenity_free_aligned(_ptr)
++
++#elif defined(HAVE_POSIX_MEMALIGN)
+ 
+ static inline void *
+ os_malloc_aligned(size_t size, size_t alignment)
+--- a/src/util/os_misc.c	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/os_misc.c	2026-12-07 11:27:48.165632141 -0700
+@@ -57,7 +57,7 @@
+ #  include <unistd.h>
+ #  include <log/log.h>
+ #  include <cutils/properties.h>
+-#elif DETECT_OS_LINUX || DETECT_OS_CYGWIN || DETECT_OS_SOLARIS || DETECT_OS_HURD || DETECT_OS_MANAGARM
++#elif DETECT_OS_LINUX || DETECT_OS_CYGWIN || DETECT_OS_SOLARIS || DETECT_OS_HURD || DETECT_OS_MANAGARM || DETECT_OS_SERENITY /* SerenityOS port (softgl spike) */
+ #  include <unistd.h>
+ #elif DETECT_OS_OPENBSD || DETECT_OS_FREEBSD
+ #  include <sys/resource.h>
+@@ -284,7 +284,7 @@
+ bool
+ os_get_total_physical_memory(uint64_t *size)
+ {
+-#if DETECT_OS_LINUX || DETECT_OS_CYGWIN || DETECT_OS_SOLARIS || DETECT_OS_HURD || DETECT_OS_MANAGARM
++#if DETECT_OS_LINUX || DETECT_OS_CYGWIN || DETECT_OS_SOLARIS || DETECT_OS_HURD || DETECT_OS_MANAGARM || DETECT_OS_SERENITY /* SerenityOS port (softgl spike) */
+    const long phys_pages = sysconf(_SC_PHYS_PAGES);
+    const long page_size = sysconf(_SC_PAGE_SIZE);
+ 
+@@ -437,3 +437,115 @@
+    return false;
+ #endif
+ }
++
++
++#if defined(__serenity__)
++/* softgl: aligned blocks with a small pool of kept large ones; see ports/serenity/softgl/README.md for the measurements. */
++#include <pthread.h>
++#include <stdint.h>
++#include <stdlib.h>
++
++struct ser_hdr {
++   void *base;
++   size_t size;
++   size_t align;
++};
++#define SER_LARGE ((size_t)128 * 1024)
++#define SER_SLOTS 32
++#define SER_HELD_MAX ((size_t)256 * 1024 * 1024)
++static struct ser_hdr ser_slots[SER_SLOTS]; /* base = the aligned pointer handed out */
++static size_t ser_held;
++static unsigned ser_next;
++static pthread_mutex_t ser_lock = PTHREAD_MUTEX_INITIALIZER;
++
++void *os_serenity_malloc_aligned(size_t size, size_t alignment);
++void os_serenity_free_aligned(void *ptr);
++
++static struct ser_hdr *
++ser_header(void *ptr)
++{
++   return (struct ser_hdr *)((char *)ptr - sizeof(struct ser_hdr));
++}
++
++void *
++os_serenity_malloc_aligned(size_t size, size_t alignment)
++{
++   if (alignment < sizeof(void *))
++      alignment = sizeof(void *);
++   if (size >= SER_LARGE) {
++      void *found = NULL;
++      pthread_mutex_lock(&ser_lock);
++      for (unsigned i = 0; i < SER_SLOTS; i++) {
++         if (ser_slots[i].base && ser_slots[i].size == size && ser_slots[i].align == alignment) {
++            found = ser_slots[i].base;
++            ser_slots[i].base = NULL;
++            ser_held -= size;
++            break;
++         }
++      }
++      pthread_mutex_unlock(&ser_lock);
++      if (found)
++         return found;
++   }
++   size_t total = size + alignment + sizeof(struct ser_hdr);
++   if (total < size)
++      return NULL;
++   char *base = (char *)malloc(total);
++   if (!base)
++      return NULL;
++   char *buf = (char *)(((uintptr_t)base + sizeof(struct ser_hdr) + alignment - 1) & ~((uintptr_t)alignment - 1));
++   struct ser_hdr *h = ser_header(buf);
++   h->base = base;
++   h->size = size;
++   h->align = alignment;
++   return buf;
++}
++
++void
++os_serenity_free_aligned(void *ptr)
++{
++   if (!ptr)
++      return;
++   struct ser_hdr *h = ser_header(ptr);
++   if (h->size >= SER_LARGE && h->size <= SER_HELD_MAX) {
++      void *evict = NULL;
++      int at = -1;
++      pthread_mutex_lock(&ser_lock);
++      for (unsigned i = 0; i < SER_SLOTS; i++) {
++         if (!ser_slots[i].base) {
++            at = (int)i;
++            break;
++         }
++      }
++      if (at < 0 || ser_held + h->size > SER_HELD_MAX) {
++         /* full: the block that has waited longest goes back to the system, if that makes room */
++         at = -1;
++         for (unsigned k = 0; k < SER_SLOTS; k++) {
++            unsigned j = (ser_next + k) % SER_SLOTS;
++            if (ser_slots[j].base) {
++               if (ser_held - ser_slots[j].size + h->size <= SER_HELD_MAX) {
++                  evict = ser_slots[j].base;
++                  ser_held -= ser_slots[j].size;
++                  ser_slots[j].base = NULL;
++                  ser_next = (j + 1) % SER_SLOTS;
++                  at = (int)j;
++               }
++               break;
++            }
++         }
++      }
++      if (at >= 0) {
++         ser_slots[at].base = ptr;
++         ser_slots[at].size = h->size;
++         ser_slots[at].align = h->align;
++         ser_held += h->size;
++      }
++      pthread_mutex_unlock(&ser_lock);
++      if (evict)
++         free(ser_header(evict)->base);
++      if (at >= 0)
++         return;
++   }
++   free(h->base);
++}
++#endif /* __serenity__ */
+--- a/src/util/u_thread.c	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/u_thread.c	2026-12-07 09:52:32.308029468 -0700
+@@ -154,7 +154,7 @@
+ int64_t
+ util_thread_get_time_nano(thrd_t thread)
+ {
+-#if defined(HAVE_PTHREAD) && !defined(__APPLE__) && !defined(__HAIKU__) && !defined(__managarm__)
++#if defined(HAVE_PTHREAD) && !defined(__APPLE__) && !defined(__HAIKU__) && !defined(__managarm__) && !defined(__serenity__) /* SerenityOS port (softgl spike) */
+    struct timespec ts;
+    clockid_t cid;
+ 
+@@ -174,7 +174,7 @@
+ #endif
+ }
+ 
+-#if defined(HAVE_PTHREAD) && !defined(__APPLE__) && !defined(__HAIKU__)
++#if defined(HAVE_PTHREAD) && !defined(__APPLE__) && !defined(__HAIKU__) && !defined(__serenity__) /* SerenityOS port (softgl spike) */
+ 
+ void util_barrier_init(util_barrier *barrier, unsigned count)
+ {
+--- a/src/util/u_thread.h	2025-05-28 09:20:23.000000000 -0600
++++ b/src/util/u_thread.h	2026-12-07 09:51:15.708576776 -0700
+@@ -116,7 +116,7 @@
+  * util_barrier
+  */
+ 
+-#if defined(HAVE_PTHREAD) && !defined(__APPLE__) && !defined(__HAIKU__)
++#if defined(HAVE_PTHREAD) && !defined(__APPLE__) && !defined(__HAIKU__) && !defined(__serenity__) /* SerenityOS port (softgl spike) */
+ 
+ typedef pthread_barrier_t util_barrier;
+ 

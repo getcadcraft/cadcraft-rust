@@ -130,4 +130,9 @@ opt-level = 3
 libc = { git = "https://github.com/erkinalp/rust-libc", rev = "6f50cb957cfae120e51166d606c1f14ce2695416" }
 hayro-syntax = { path = "vendor/hayro-syntax" }
 getrandom = { path = "ports/serenity/vendor/getrandom" }
+# Mesa spike: wgpu's OpenGL backend for the SerenityOS target (two target lists) and libloading's RTLD constants
+wgpu = { path = "ports/serenity/vendor/wgpu" }
+wgpu-core = { path = "ports/serenity/vendor/wgpu-core" }
+wgpu-core-deps-windows-linux-android = { path = "ports/serenity/vendor/wgpu-core-deps-windows-linux-android" }
+libloading = { path = "ports/serenity/vendor/libloading" }
 
