@@ -70,7 +70,12 @@ fn main() {
     ];
     let object = out_dir.join("ccgui.o");
     let mut cmd = Command::new(&clang);
-    cmd.args(&common).arg(&shim_src).arg("-o").arg(&object);
+    cmd.args(&common);
+    // without the `text-runs` feature the shim has no text painter and does not import LibGfx's rotated draw_text
+    if std::env::var_os("CARGO_FEATURE_TEXT_RUNS").is_none() {
+        cmd.arg("-DCCGUI_NO_TEXT_RUNS=1");
+    }
+    cmd.arg(&shim_src).arg("-o").arg(&object);
     run(&mut cmd, &format!("compile {}", shim_src.display()));
 
     let archive = out_dir.join("libccgui.a");

@@ -20,7 +20,7 @@ name = "cadcraft-serenity"
 path = "src/main.rs"
 
 [dependencies]
-cc-serenity-gui.workspace = true
+cc-serenity-gui = { workspace = true, features = ["text-runs"] }
 cc-ribbon.workspace = true
 cc-render.workspace = true
 cc-drawing.workspace = true

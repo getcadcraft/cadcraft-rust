@@ -43,7 +43,7 @@ cc-tools = { path = "crates/tools" }
 cc-platform = { path = "crates/platform" }
 cc-engine = { path = "crates/engine" }
 cc-ui-egui = { path = "crates/ui-egui" }
-cc-serenity-gui = { path = "crates/serenity-gui" }
+cc-serenity-gui = { path = "crates/serenity-gui", default-features = false }
 cc-mcp = { path = "crates/mcp" }
 cc-live = { path = "crates/live" }
 cc-manifold = { path = "crates/manifold" }

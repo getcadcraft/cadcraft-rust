@@ -26,6 +26,13 @@ dbg_macro = "deny"
 
 # `std` exists for x86_64-serenity now (SER26/SER30 built it), so this crate uses it; the wgpu renderers of
 # cc-render are not built for the target (its `gpu` feature stays off).
+# `text-runs`: the shim paints the text runs the Rust side records, with the desktop's font (the CadCraft-only
+# window). That needs LibGfx's rotated draw_text, which is a patch to SerenityOS. A host that draws its own text
+# (the egui interface) builds without it.
+[features]
+default = ["text-runs"]
+text-runs = []
+
 [dependencies]
 cc-drawing.workspace = true
 cc-render.workspace = true

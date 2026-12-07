@@ -375,6 +375,7 @@ extern "C" float ccgui_text_width(char const* text, unsigned long len, float siz
 }
 
 /* Implemented in Rust (crates/serenity-gui/src/ffi.rs): the runs its last paint recorded, and dropping them. */
+#ifndef CCGUI_NO_TEXT_RUNS
 extern "C" unsigned long ccgui_text_runs(CcTextRun* out, unsigned long cap);
 extern "C" void ccgui_text_runs_clear(void);
 
@@ -416,6 +417,11 @@ static void draw_recorded_text(GUI::Painter& painter)
     }
     ccgui_text_runs_clear();
 }
+#else
+/* A host that draws all its text itself (the egui interface) is built without the text-run painter, and so
+ * without the rotated draw_text overload that an unpatched LibGfx does not have. */
+static void draw_recorded_text(GUI::Painter&) { }
+#endif
 
 extern "C" int ccgui_open_file(char const* title, char const* start_dir, char const* extensions, char* out, int cap)
 {
