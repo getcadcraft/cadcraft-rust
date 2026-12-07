@@ -61,6 +61,16 @@ write "$SRC/bin/cadcraft-serenity" /bin/cadcraft-serenity 0100755
 write "$SRC/res/apps/CadCraft.af" /res/apps/CadCraft.af 0100644
 write "$SRC/res/icons/16x16/app-cadcraft.png" /res/icons/16x16/app-cadcraft.png 0100644
 write "$SRC/res/icons/32x32/app-cadcraft.png" /res/icons/32x32/app-cadcraft.png 0100644
+# the C++ runtime the binary needs (see package.sh); harmless on an image that already has it
+if [ -f "$SRC/lib/libcxxrt.so" ]; then
+    write "$SRC/lib/libcxxrt.so" /usr/lib/libcxxrt.so 0100644
+fi
+# the all-apps window and the software OpenGL it draws with, when the package carries them
+if [ -f "$SRC/bin/cadcraft-egui" ]; then
+    write "$SRC/bin/cadcraft-egui" /bin/cadcraft-egui 0100755
+    write "$SRC/lib/libOSMesa.so.8" /usr/lib/libOSMesa.so.8 0100644
+    write "$SRC/res/apps/CadCraftStudio.af" /res/apps/CadCraftStudio.af 0100644
+fi
 
 # The package database. SerenityOS records an installed port as a `manual <port> <version>` line in
 # /usr/Ports/installed.db, written by the port's build (`Ports/.port_include.sh`, addtodb), and `/bin/PackageManager -l`

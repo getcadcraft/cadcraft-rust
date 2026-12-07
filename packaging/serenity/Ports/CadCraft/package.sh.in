@@ -38,6 +38,10 @@ bin/cadcraft-serenity
 res/apps/CadCraft.af
 res/icons/16x16/app-cadcraft.png
 res/icons/32x32/app-cadcraft.png
+usr/lib/libcxxrt.so
+bin/cadcraft-egui
+usr/lib/libOSMesa.so.8
+res/apps/CadCraftStudio.af
 share/doc/cadcraft/README.md
 share/doc/cadcraft/LICENSE
 share/doc/cadcraft/NOTICE

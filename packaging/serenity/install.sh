@@ -83,6 +83,16 @@ install_file bin/cadcraft-serenity /bin/cadcraft-serenity 755
 install_file res/apps/CadCraft.af /res/apps/CadCraft.af 644
 install_file res/icons/16x16/app-cadcraft.png /res/icons/16x16/app-cadcraft.png 644
 install_file res/icons/32x32/app-cadcraft.png /res/icons/32x32/app-cadcraft.png 644
+# the C++ runtime the binary needs; a system built by the port's own recipe has it already, and gets the same file again
+if [ -f "$HERE/lib/libcxxrt.so" ]; then
+    install_file lib/libcxxrt.so /usr/lib/libcxxrt.so 644
+fi
+# the all-apps window and the software OpenGL it draws with, when the package carries them
+if [ -f "$HERE/bin/cadcraft-egui" ]; then
+    install_file bin/cadcraft-egui /bin/cadcraft-egui 755
+    install_file lib/libOSMesa.so.8 /usr/lib/libOSMesa.so.8 644
+    install_file res/apps/CadCraftStudio.af /res/apps/CadCraftStudio.af 644
+fi
 mkdir -p "$ROOT/share/doc/cadcraft" || { echo "install: cannot create $ROOT/share/doc/cadcraft" >&2; exit 1; }
 for doc in README.md LICENSE NOTICE; do
     if [ -f "$HERE/share/doc/cadcraft/$doc" ]; then

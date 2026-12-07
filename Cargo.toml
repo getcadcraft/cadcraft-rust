@@ -127,7 +127,7 @@ opt-level = 3
 # hayro-syntax 0.8.0 with one panic removed (vendor/hayro-syntax/CADCRAFT-PATCH.md); drop when upstream has the fix
 [patch.crates-io]
 # SerenityOS needs libc with its declarations; crates.io has none. 0.2 API + the serenity module.
-libc = { git = "https://github.com/erkinalp/rust-libc", rev = "6f50cb957cfae120e51166d606c1f14ce2695416" }
+libc = { path = "ports/serenity/vendor/libc" }   # the published libc 0.2.191 plus a SerenityOS module (ports/serenity/vendor/libc/SERENITY.md)
 hayro-syntax = { path = "vendor/hayro-syntax" }
 getrandom = { path = "ports/serenity/vendor/getrandom" }
 # Mesa spike: wgpu's OpenGL backend for the SerenityOS target (two target lists) and libloading's RTLD constants

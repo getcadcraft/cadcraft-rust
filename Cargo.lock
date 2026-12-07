@@ -2426,7 +2426,6 @@ dependencies = [
 [[package]]
 name = "libc"
 version = "0.2.191"
-source = "git+https://github.com/erkinalp/rust-libc?rev=6f50cb957cfae120e51166d606c1f14ce2695416#6f50cb957cfae120e51166d606c1f14ce2695416"
 
 [[package]]
 name = "libloading"
