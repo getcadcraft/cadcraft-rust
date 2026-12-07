@@ -90,7 +90,8 @@ fn keys_used_in_code_are_in_english() {
         ["cadcraft", "modelcraft", "bimcraft", "markupcraft", "takeoffcraft", "civilcraft", "detailcraft", "partcraft", "shell", "studio"];
     // the 0.12.1 additions live in their own catalog and are laid over the 0.5 one at run time
     let in_en = |app: &str, key: &str| {
-        lang::by_app(app).is_some_and(|c| c.en().contains_key(key)) || (app == "cadcraft" && lang::CADCRAFT_0121.en().contains_key(key))
+        lang::by_app(app).is_some_and(|c| c.en().contains_key(key))
+            || (app == "cadcraft" && (lang::CADCRAFT_0121.en().contains_key(key) || lang::CADCRAFT_WS.en().contains_key(key)))
     };
     let mut missing: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut checked = 0usize;

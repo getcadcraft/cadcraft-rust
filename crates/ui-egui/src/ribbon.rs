@@ -1212,6 +1212,9 @@ pub fn bar(app: &mut UiApp, ui: &mut egui::Ui) {
         return classic_bar(app, ui);
     }
     let tk = app.tokens;
+    // a layout file in the Pro skin (wsfile.rs): the File tab is filled, and its title bar block takes the quick commands
+    let ws = app.workspace().filter(|w| w.pro());
+    let (pro, pro_titlebar, pro_accent) = (ws.is_some(), ws.is_some_and(|w| w.has("titlebar")), tk.app(app.active_app()));
     let prof = app.input_profile();
     // the label of a command in the style, and its first key in the style (tooltips, menus)
     let lab = |id: &str| crate::inputdlg::tx(&prof.label_key(id));
@@ -1249,13 +1252,24 @@ pub fn bar(app: &mut UiApp, ui: &mut egui::Ui) {
         _ => 116.0,
     };
     let margin = if prof.layout == "toolbar" { egui::Margin::ZERO } else { egui::Margin::symmetric(6, 2) };
-    egui::Panel::top("cc_inbar").exact_size(height).frame(egui::Frame::new().fill(tk.app_bar).inner_margin(margin)).show(ui, |ui| {
-        // 0.7: a 1.5 px ink rule under the bar
+    let pro_sk = crate::wsfile::pro_skin(app.preset.is_dark());
+    let bar_fill = if pro { pro_sk.band } else { tk.app_bar };
+    egui::Panel::top("cc_inbar").exact_size(height).frame(egui::Frame::new().fill(bar_fill).inner_margin(margin)).show(ui, |ui| {
         let full = ui.max_rect().expand2(Vec2::new(6.0, 2.0));
-        ui.painter().line_segment(
-            [Pos2::new(full.left(), full.bottom() - 0.75), Pos2::new(full.right(), full.bottom() - 0.75)],
-            Stroke::new(1.5, tk.rule),
-        );
+        if pro {
+            // the Pro skin: the tab row on the bar colour, the panels on the band, a hairline under the ribbon
+            ui.painter().rect_filled(Rect::from_min_max(full.left_top(), Pos2::new(full.right(), full.top() + 28.0)), 0.0, pro_sk.bar);
+            ui.painter().line_segment(
+                [Pos2::new(full.left(), full.bottom() - 0.5), Pos2::new(full.right(), full.bottom() - 0.5)],
+                Stroke::new(1.0, pro_sk.line),
+            );
+        } else {
+            // 0.7: a 1.5 px ink rule under the bar
+            ui.painter().line_segment(
+                [Pos2::new(full.left(), full.bottom() - 0.75), Pos2::new(full.right(), full.bottom() - 0.75)],
+                Stroke::new(1.5, tk.rule),
+            );
+        }
         if prof.layout == "toolbar" {
             // 0.7's toolbar: the groups wrap onto as many rows as the window needs (cadcraft.css `.cc-tools`)
             let base = ui.max_rect().min;
@@ -1444,8 +1458,17 @@ pub fn bar(app: &mut UiApp, ui: &mut egui::Ui) {
                     } else {
                         tk.text
                     });
-                    let r =
-                        ui.add(egui::Button::new(txt).fill(if open { tk.accent } else { tk.panel_darker }).min_size(Vec2::new(48.0, 22.0)));
+                    // the Pro skin fills the File tab with the app's colour (wsfile.rs; "yes fill the File tab")
+                    let r = if pro {
+                        let fill = crate::wsfile::pro_file(pro_accent);
+                        let txt = RichText::new(crate::inputdlg::tx(&fm.label))
+                            .strong()
+                            .family(crate::theme::bold_family())
+                            .color(Color32::WHITE);
+                        ui.add(egui::Button::new(txt).fill(fill).stroke(Stroke::NONE).min_size(Vec2::new(56.0, 24.0)))
+                    } else {
+                        ui.add(egui::Button::new(txt).fill(if open { tk.accent } else { tk.panel_darker }).min_size(Vec2::new(48.0, 22.0)))
+                    };
                     if r.clicked() {
                         toggle("file".into(), &mut click);
                     }
@@ -1500,18 +1523,21 @@ pub fn bar(app: &mut UiApp, ui: &mut egui::Ui) {
                         click = Some(Click::Tab(my_tab));
                     }
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    style_picker(ui, &tk, &styles, &cur_style, &mut click);
-                    for x in quick.iter().rev() {
-                        let Some(c) = cmd(x) else { continue };
-                        let k = key_of(x);
-                        let tip = if k.is_empty() { lab(x) } else { format!("{} ({k})", lab(x)) };
-                        let r = tool_button(ui, &tk, c.icon, "", false, true, false).on_hover_text(tip);
-                        if r.clicked() {
-                            click = Some(Click::Cmd(c.cmd, lab(x)));
+                // a layout with a title bar block carries the quick commands there, and names the style itself
+                if !pro_titlebar {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        style_picker(ui, &tk, &styles, &cur_style, &mut click);
+                        for x in quick.iter().rev() {
+                            let Some(c) = cmd(x) else { continue };
+                            let k = key_of(x);
+                            let tip = if k.is_empty() { lab(x) } else { format!("{} ({k})", lab(x)) };
+                            let r = tool_button(ui, &tk, c.icon, "", false, true, false).on_hover_text(tip);
+                            if r.clicked() {
+                                click = Some(Click::Cmd(c.cmd, lab(x)));
+                            }
                         }
-                    }
-                });
+                    });
+                }
             });
             // body: the open tab's panels
             let tab = tabs.get(bar_state.st.tab).or_else(|| tabs.first());

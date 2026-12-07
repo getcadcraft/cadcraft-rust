@@ -16,6 +16,9 @@ pub static CADCRAFT: Catalog =
 /// The words the 0.12.1 forward-port prints that 0.5 never had (layer states are the first); laid over the frozen 0.5
 /// catalog at run time, so the 0.5 files stay unchanged.
 pub static CADCRAFT_0121: Catalog = Catalog::new(include_str!("../../../assets/lang/cadcraft/0.12.1/en.json"), "{}");
+/// The words of CadCraft's workspace adapter (`ws.*` in the app's own language file: the options bar, the palettes'
+/// names, the project browser), copied as they are; laid over like the 0.12.1 additions.
+pub static CADCRAFT_WS: Catalog = Catalog::new(include_str!("../../../assets/lang/cadcraft/ws/en.json"), "{}");
 pub static MODELCRAFT: Catalog =
     Catalog::new(include_str!("../../../assets/lang/modelcraft/en.json"), include_str!("../../../assets/lang/modelcraft/es-MX.json"));
 pub static BIMCRAFT: &Catalog = &cc_bim::draw::tr::CATALOG;
@@ -49,7 +52,11 @@ pub fn by_app(slug: &str) -> Option<&'static Catalog> {
 /// i18n.js `t(key, vars)` on a catalog in the language now.
 pub fn t(cat: &Catalog, key: &str, vars: &[(&str, String)]) -> String {
     let n = vars.iter().find(|(k, _)| *k == "n").map(|(_, v)| v.as_str());
-    let text = match cat.get(key) {
+    // CadCraft's 0.12.1 additions are a second file laid over the frozen 0.5 one (see `cadcraft_merged`); without this
+    // the interface printed their keys ("layerstate.pick", "layerfilter.all") where the engine printed their words
+    let found =
+        cat.get(key).or_else(|| if std::ptr::eq(cat, &CADCRAFT) { CADCRAFT_0121.get(key).or_else(|| CADCRAFT_WS.get(key)) } else { None });
+    let text = match found {
         Some(Value::String(s)) => s.as_str(),
         Some(Value::Object(forms)) => cc_lang::plural(forms, n).unwrap_or(key),
         _ => return key.to_string(),

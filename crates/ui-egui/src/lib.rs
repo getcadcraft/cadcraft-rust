@@ -181,6 +181,7 @@ pub mod viewer;
 pub mod viewshot;
 pub mod winsetdlg;
 pub mod workspace;
+pub mod wsfile;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -2715,9 +2716,18 @@ impl UiApp {
                 self.cadprops.open = !self.cadprops.open;
             }
         }
-        self.app_bar(ui);
+        // a layout file with a title bar block in the Pro skin replaces the shell's own app bar (wsfile.rs)
+        // Only where the layout's ribbon block is drawn too (CadCraft with a drawing open): the app bar it replaces
+        // carries each other app's own commands (Sample, New building, Recent files, Live), which have no ribbon yet.
+        match self.workspace().filter(|w| w.pro() && w.has("titlebar") && self.editor.is_some()) {
+            Some(ws) => self.ws_titlebar(ui, ws),
+            None => self.app_bar(ui),
+        }
         if self.editor.is_some() {
             ribbon::bar(self, ui);
+            if self.workspace().is_some_and(|w| w.pro() && w.has("options")) {
+                self.ws_options(ui);
+            }
         }
         self.status_bar(ui);
         bimedit::new_dialog(self, &ctx);
@@ -3010,6 +3020,123 @@ impl UiApp {
             self.bench_step(&ctx);
         }
         self.frame_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    }
+
+    /// The layout file in force for the open app, when this interface has one built in (`wsfile`); None keeps the
+    /// interface's own arrangement.
+    pub fn workspace(&self) -> Option<&'static wsfile::Workspace> {
+        wsfile::builtin(self.cadset.layouts.resolved(self.active_app()))
+    }
+
+    /// Choose the interface style for every app (Settings › Layout does the same). A style with a built-in layout
+    /// file that has a ribbon block also switches CadCraft's bar to its Ribbon input style, which is that block's
+    /// content.
+    pub fn set_layout(&mut self, id: &str) {
+        self.cadset.layouts.set(self.active_app(), layout::Scope::EveryApp, id);
+        if wsfile::builtin(id).is_some_and(|w| w.has("ribbon")) {
+            let _ = self.run("input.style", &Params { name: Some("ribbon".into()), ..Default::default() });
+        }
+    }
+
+    /// A layout's `options` block (CadCraft's adapter, `options(state)`): the running command and its prompt, else
+    /// "Ready" and the hint.
+    fn ws_options(&mut self, ui: &mut egui::Ui) {
+        let sk = wsfile::pro_skin(self.preset.is_dark());
+        let (title, text) = match self.editor.as_ref() {
+            Some(ed) if ed.eng.running().is_some() => (ed.eng.running().unwrap_or_default().to_string(), ed.prompt()),
+            _ => (lang::cad("ws.opt.ready"), lang::cad("ws.opt.hint")),
+        };
+        egui::Panel::top("ws_options")
+            .exact_size(wsfile::PRO_BAR_H)
+            .frame(egui::Frame::new().fill(sk.band).inner_margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 0 }))
+            .show(ui, |ui| {
+                let full = ui.max_rect();
+                ui.painter().line_segment(
+                    [egui::pos2(full.left() - 10.0, full.bottom() - 0.5), egui::pos2(full.right() + 10.0, full.bottom() - 0.5)],
+                    egui::Stroke::new(1.0, sk.line),
+                );
+                ui.horizontal_centered(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    ui.label(egui::RichText::new(title).strong().family(crate::theme::bold_family()).size(12.0).color(sk.ink));
+                    ui.label(egui::RichText::new(text).size(12.0).color(sk.muted));
+                });
+            });
+    }
+
+    /// A layout's `titlebar` block in the Pro skin: the graphite bar with the app's colour as a 2 px line on top, the
+    /// app's name, the block's quick-access commands, the document's name in the middle, and at the right end the
+    /// layout's name, Help and Settings.
+    fn ws_titlebar(&mut self, ui: &mut egui::Ui, ws: &wsfile::Workspace) {
+        let t = self.tokens;
+        let sk = wsfile::pro_skin(self.preset.is_dark());
+        let slug = self.active_app();
+        let accent = t.app(slug);
+        let name = hub::APPS.iter().find(|a| a.0 == slug).map_or("CadCraft Studio", |a| a.1);
+        let title = self.editor.as_ref().map(|e| e.name.clone()).unwrap_or_default();
+        let quick = ws.list("titlebar", "quick");
+        let (help_tip, settings_tip, home_tip) =
+            (lang::cad("input.cmd.app.help"), lang::shell("shell.bar.settings", &[]), hub::t(self.hub.loc(), "window.hub.title"));
+        let mut act: Option<&'static str> = None;
+        egui::Panel::top("ws_titlebar")
+            .exact_size(wsfile::PRO_TITLE_H)
+            .frame(egui::Frame::new().fill(sk.title).inner_margin(egui::Margin { left: 10, right: 8, top: 0, bottom: 0 }))
+            .show(ui, |ui| {
+                let full = ui.max_rect();
+                ui.painter().line_segment(
+                    [egui::pos2(full.left() - 10.0, full.top() + 1.0), egui::pos2(full.right() + 8.0, full.top() + 1.0)],
+                    egui::Stroke::new(2.0, accent),
+                );
+                ui.painter().text(full.center(), egui::Align2::CENTER_CENTER, &title, egui::FontId::proportional(12.0), sk.title_muted);
+                let icon_button = |ui: &mut egui::Ui, icon: &str, tip: &str| -> bool {
+                    let (r, resp) = ui.allocate_exact_size(egui::vec2(26.0, 24.0), egui::Sense::click());
+                    if resp.hovered() {
+                        ui.painter().rect_filled(r, 3.0, egui::Color32::from_white_alpha(26));
+                    }
+                    ribbon::paint_icon(ui.painter(), egui::Rect::from_center_size(r.center(), egui::vec2(16.0, 16.0)), icon, sk.title_ink);
+                    resp.on_hover_text(tip).clicked()
+                };
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    if icon_button(ui, "gear", &settings_tip) {
+                        act = Some("settings.open");
+                    }
+                    if icon_button(ui, "question-circle", &help_tip) {
+                        act = Some("help.toggle");
+                    }
+                    ui.add_space(8.0);
+                    ui.label(egui::RichText::new(&ws.name).size(11.5).color(sk.title_muted));
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 7.0;
+                        let (mr, mresp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
+                        shell::mark(ui.painter(), mr, sk.title_ink);
+                        if mresp.on_hover_text(&home_tip).clicked() {
+                            act = Some("hub.home");
+                        }
+                        if slug != "studio" {
+                            shell::swatch(ui, &t, 14.0, accent);
+                        }
+                        ui.label(egui::RichText::new(name).strong().family(crate::theme::bold_family()).size(13.0).color(sk.title_ink));
+                        ui.add_space(10.0);
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        // the block's quick list, in the file's order; a name this interface has no command for is skipped
+                        for q in &quick {
+                            let (id, icon, tip) = match q.as_str() {
+                                "open" => ("file.open", "folder2-open", lang::cad("input.cmd.file.open")),
+                                "save" => ("file.save", "download", lang::cad("input.cmd.file.save")),
+                                "undo" => ("edit.undo", "arrow-counterclockwise", lang::cad("input.cmd.edit.undo")),
+                                "redo" => ("edit.redo", "arrow-clockwise", lang::cad("input.cmd.edit.redo")),
+                                _ => continue,
+                            };
+                            if icon_button(ui, icon, &tip) {
+                                act = Some(id);
+                            }
+                        }
+                    });
+                });
+            });
+        if let Some(id) = act {
+            self.run_ui(id, &Params::default());
+        }
     }
 
     fn app_bar(&mut self, ui: &mut egui::Ui) {

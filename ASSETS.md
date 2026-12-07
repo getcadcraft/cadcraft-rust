@@ -22,6 +22,8 @@ Prefer art generated in code.
 | assets/lang/cadcraft/en.json | CadCraft | CadCraft 0.5's own language catalog (`public_html/assets/apps/cadcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/cadcraft/es-MX.json | CadCraft | CadCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/cadcraft/0.12.1/en.json | CadCraft | the `layerstate.*` strings of CadCraft 0.12.1's English catalog (`app/lang/en.json` at `cadcraft-v0.12.1`), laid over the frozen 0.5 catalog at run time | Apache-2.0 |
+| assets/lang/cadcraft/ws/en.json | CadCraft | the `ws.*` strings (the interface styles' words: options bar, palettes, view bar) of the CadCraft app's English catalog (`app/lang/en.json` at 1f6e958), laid over the frozen 0.5 catalog at run time | Apache-2.0 |
+| assets/workspaces/pro-cad1.ccworkspace.json | CadCraft | the web shell's PRO-cad1 Ribbon interface style (`public_html/assets/workspaces/pro-cad1.ccworkspace.json` at 58dd631), unchanged | Apache-2.0 |
 | assets/lang/modelcraft/en.json | CadCraft | ModelCraft 0.5's own language catalog (`public_html/assets/apps/modelcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/modelcraft/es-MX.json | CadCraft | ModelCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/takeoffcraft/en.json | CadCraft | TakeoffCraft 0.5's own language catalog (`public_html/assets/apps/takeoffcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |

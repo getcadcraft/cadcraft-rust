@@ -88,6 +88,9 @@ fn harness<'a>(app: UiApp, w: f32, h: f32) -> egui_kittest::Harness<'a, UiApp> {
         .with_pixels_per_point(1.0)
         // shots render users' files: a character no bundled font has draws as a box, as in the app
         .allow_missing_glyphs()
+        // a screenshot tool, not an accessibility test: the harness would panic on any widget without an accessible
+        // name, and CadCraft's Layers panel has one (the layer-states drop-down), so no CadCraft shot could be taken
+        .with_accessibility_check(false)
         .renderer(renderer)
         // the whole window, as the desktop and web hosts give it (the harness's own 8 px test margin left out)
         .build_ui_state(
@@ -256,6 +259,10 @@ fn shot(args: &[String]) -> Result<(), String> {
     if let Some(dir) = arg(args, "--store-dir") {
         let kv = cc_recovery::dir::DirKv::open(std::path::Path::new(&dir))?;
         app.services.store = Some(cc_ui_egui::SharedStore::new(kv.into_service()));
+    }
+    // --layout ID: the interface style (a workspace layout file built into the interface, e.g. pro-cad1)
+    if let Some(id) = arg(args, "--layout") {
+        app.set_layout(&id);
     }
     match arg(args, "--theme").as_deref() {
         Some("light") => app.run("theme.toggle", &Params::default())?,

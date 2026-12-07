@@ -1,6 +1,7 @@
 //! cadcraft-egui: the real CadCraft interface in a SerenityOS window (softgl spike).
 //!
-//!   cadcraft-egui [<file>] [--hub | --sample | --model | --part | --new | --run ID[=NAME]]… [--size WxH] [--frames-log]
+//!   cadcraft-egui [<file>] [--hub | --sample | --model | --part | --new | --run ID[=NAME]]… [--size WxH] [--layout ID]
+//!                 [--frames-log]
 //!
 //! With no argument it opens CadCraft Studio's start screen. A file opens in the app that reads it.
 //!
@@ -377,6 +378,9 @@ mod host {
 
         let mut app = UiApp::default();
         app.services = services();
+        // the interface style: PRO-cad1 Ribbon, the released apps' default, unless --layout names another
+        // ("standard" is the interface's own arrangement)
+        app.set_layout(arg(&args, "--layout").as_deref().unwrap_or("pro-cad1"));
         // what to open: samples by flag, any UI command with --run, a file by its path; nothing = the start screen
         let mut k = 0;
         while let Some(a) = args.get(k) {
@@ -389,7 +393,7 @@ mod host {
                     k += 1;
                     args.get(k).map(|v| v.split_once('=').map_or((v.clone(), None), |(id, name)| (id.to_string(), Some(name.to_string()))))
                 }
-                "--size" => {
+                "--size" | "--layout" => {
                     k += 1;
                     None
                 }

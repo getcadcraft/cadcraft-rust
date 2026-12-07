@@ -1,0 +1,43 @@
+{
+  "ws.layer": "Layer",
+  "ws.aids": "Drafting aids",
+  "ws.zoom": "Zoom",
+  "ws.lwt": "Line weights",
+  "ws.props": "Properties",
+  "ws.browser": "Project browser",
+  "ws.browser.hint": "The model, its sheets, blocks and linked drawings. Click a sheet to open it, a block to select where it is used.",
+  "ws.panel": "Drawing",
+  "ws.untitled": "Untitled drawing",
+  "ws.why.empty": "Draw or open something first",
+  "ws.why.undo": "Nothing to undo",
+  "ws.why.redo": "Nothing to redo",
+  "ws.opt.sel": {
+    "one": "{n} object selected",
+    "other": "{n} objects selected"
+  },
+  "ws.opt.ready": "Ready",
+  "ws.opt.hint": "Pick a tool, or type a command at the command line.",
+  "ws.pb.sheets": "Model and sheets",
+  "ws.pb.sheets.new": "New sheet",
+  "ws.pb.open": "Open {name}",
+  "ws.pb.blocks": "Blocks",
+  "ws.pb.blocks.none": "No blocks yet.",
+  "ws.pb.blocks.make": "Make a block",
+  "ws.pb.select": "Select where {name} is used here",
+  "ws.pb.insert": "Insert",
+  "ws.pb.insert.aria": "Insert {name}",
+  "ws.pb.xrefs": "Linked drawings",
+  "ws.pb.xrefs.none": "No linked drawings.",
+  "ws.pb.xrefs.attach": "Attach…",
+  "ws.pb.xrefs.manage": "Manage links",
+  "ws.pb.xref.loaded": {
+    "one": "loaded, {n} reference",
+    "other": "loaded, {n} references"
+  },
+  "ws.pb.xref.missing": "not found",
+  "ws.pb.selected": {
+    "one": "Selected {n} reference to {name}.",
+    "other": "Selected {n} references to {name}."
+  },
+  "ws.pb.none_here": "{name} is not used in the open view."
+}
