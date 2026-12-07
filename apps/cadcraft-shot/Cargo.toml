@@ -21,8 +21,18 @@ cc-ui-egui.workspace = true
 cc-recovery.workspace = true
 cc-io-cad.workspace = true
 cc-engine.workspace = true
+log = "0.4"   # softgl spike: CC_LOG=1 prints wgpu's own warnings and errors
+cc-osmesa = { path = "../../crates/osmesa", optional = true }   # softgl spike: software OpenGL without EGL
+cc-render = { workspace = true, features = ["gpu"] }   # softgl spike: mesh3d::set_multisampling
 serde_json.workspace = true
 egui = { version = "0.37", default-features = false }
 egui_kittest = { version = "0.37", default-features = false, features = ["wgpu"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 egui-wgpu = { version = "0.37", default-features = false }
+
+# softgl spike: on SerenityOS the only OpenGL is Mesa's OSMesa; elsewhere `--features osmesa` plus CC_OSMESA=1 uses it too
+[target.'cfg(target_os = "serenity")'.dependencies]
+cc-osmesa = { path = "../../crates/osmesa" }
+
+[features]
+osmesa = ["dep:cc-osmesa"]

@@ -363,6 +363,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadcraft-egui-serenity"
+version = "0.12.1"
+dependencies = [
+ "cc-osmesa",
+ "cc-render",
+ "cc-serenity-gui",
+ "cc-ui-egui",
+ "egui",
+ "egui-wgpu",
+ "egui_kittest",
+]
+
+[[package]]
 name = "cadcraft-serenity"
 version = "0.12.1"
 dependencies = [
@@ -388,12 +401,15 @@ dependencies = [
  "cc-engine",
  "cc-io-cad",
  "cc-lang",
+ "cc-osmesa",
  "cc-recovery",
+ "cc-render",
  "cc-ui-egui",
  "egui",
  "egui-wgpu",
  "egui_kittest",
  "image",
+ "log",
  "serde_json",
 ]
 
@@ -839,6 +855,14 @@ dependencies = [
  "getrandom 0.3.4",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "cc-osmesa"
+version = "0.12.1"
+dependencies = [
+ "pollster 0.4.0",
+ "wgpu",
 ]
 
 [[package]]
@@ -2406,8 +2430,6 @@ source = "git+https://github.com/erkinalp/rust-libc?rev=6f50cb957cfae120e51166d6
 [[package]]
 name = "libloading"
 version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
 dependencies = [
  "cfg-if",
  "windows-link",
@@ -4381,8 +4403,6 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 [[package]]
 name = "wgpu"
 version = "30.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "527ccdf43dd5b2e8676eed9984ce00e2bbb0a1b85b70c1969dcb6cd2eb55ab9e"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
@@ -4411,8 +4431,6 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "30.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14c018fce9b6270aa203c2fdd56f3cce996713534bd757e4ea58c8560b121f14"
 dependencies = [
  "arrayvec",
  "bit-set 0.10.0",
@@ -4473,8 +4491,6 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-windows-linux-android"
 version = "30.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7586165fd5f6d881cb9ce4bb71f40d6caab2c0f1837e3fc1d9788a197fb6004f"
 dependencies = [
  "wgpu-hal",
 ]

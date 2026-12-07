@@ -31,7 +31,7 @@
     clippy::cast_possible_wrap
 )]
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
+#[cfg(not(target_arch = "wasm32"))] // softgl spike: un-gated for SerenityOS (std::fs only)
 pub mod dir;
 
 use std::cell::RefCell;

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Mesa spike (llvmpipe): stands in for `llvm-config` of the SerenityOS LLVM build ($HOME/cadcraft-port/llvm-serenity),
+# which has no tools of its own (they would be SerenityOS programs). Answers what meson and Mesa's build ask.
+# All libraries are named for any component: the link uses lld, which does not depend on archive order.
+PFX=${LLVM_SERENITY_PREFIX:-$HOME/cadcraft-port/llvm-serenity}
+out=()
+for a in "$@"; do
+    case "$a" in
+    --version) out+=("21.1.8") ;;
+    --prefix) out+=("$PFX") ;;
+    --includedir) out+=("$PFX/include") ;;
+    --libdir) out+=("$PFX/lib") ;;
+    --bindir) out+=("$PFX/bin") ;;
+    --cmakedir) out+=("$PFX/lib/cmake/llvm") ;;
+    --cppflags|--cflags|--cxxflags) out+=("-I$PFX/include -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS") ;;
+    --ldflags) out+=("-L$PFX/lib") ;;
+    --system-libs) out+=("") ;;
+    --libs) out+=("$(cd "$PFX/lib" && ls libLLVM*.a | sed 's/^lib/-l/; s/\.a$//' | tr '\n' ' ')") ;;
+    --libfiles) out+=("$(ls "$PFX"/lib/libLLVM*.a | tr '\n' ' ')") ;;
+    --libnames) out+=("$(cd "$PFX/lib" && ls libLLVM*.a | tr '\n' ' ')") ;;
+    --components) out+=("$(cd "$PFX/lib" && ls libLLVM*.a | sed 's/^libLLVM//; s/\.a$//' | tr 'A-Z' 'a-z' | tr '\n' ' ') all all-targets engine native nativecodegen x86 mcjit interpreter") ;;
+    --shared-mode) out+=("static") ;;
+    --has-rtti) out+=("NO") ;;
+    --build-mode) out+=("Release") ;;
+    --assertion-mode) out+=("OFF") ;;
+    --host-target) out+=("x86_64-pc-serenity") ;;
+    --targets-built) out+=("X86") ;;
+    --build-system) out+=("cmake") ;;
+    --link-static|--link-shared|--ignore-libllvm) ;;
+    --*) echo "llvm-config-serenity: not answered: $a" >&2; exit 1 ;;
+    *) ;; # a component name
+    esac
+done
+printf '%s\n' "${out[@]}"
