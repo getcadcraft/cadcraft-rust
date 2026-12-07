@@ -220,6 +220,8 @@ mod host {
             .with_size(egui::vec2(w as f32, h as f32))
             .with_pixels_per_point(1.0)
             .allow_missing_glyphs()
+            // the harness is a test tool: its accessibility check panics on any unnamed widget (CadCraft has one)
+            .with_accessibility_check(false)
             .renderer(renderer)
             .build_ui_state(
                 |ui, app: &mut UiApp| {
