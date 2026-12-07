@@ -254,7 +254,8 @@ extern "C" fn on_paint(ctx: *mut c_void, pixels: *mut u32, width: i32, height: i
     e.app.paint(buffer, width as usize, height as usize);
 }
 
-extern "C" fn on_pointer(ctx: *mut c_void, kind: i32, x: i32, y: i32, buttons: i32, _mods: i32) {
+extern "C" fn on_pointer(ctx: *mut c_void, kind: i32, x: i32, y: i32, buttons: i32, mods: i32) {
+    POINTER_MODS.store(mods, core::sync::atomic::Ordering::Relaxed);
     if ctx.is_null() {
         return;
     }
@@ -289,3 +290,58 @@ extern "C" fn on_resize(ctx: *mut c_void, width: i32, height: i32) {
 }
 
 extern "C" fn on_close(_ctx: *mut c_void) {}
+
+static POINTER_MODS: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+
+/// The modifier keys held at the last pointer event (1 shift, 2 ctrl, 4 alt, 8 super). [`App::pointer`] does not
+/// carry them; a host that needs them (shift-click, ctrl-drag) reads them here from inside `pointer`.
+pub fn pointer_mods() -> i32 {
+    POINTER_MODS.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(target_os = "serenity")]
+unsafe extern "C" {
+    fn ccgui_set_extended_keys(on: i32);
+    fn ccgui_clipboard_set(text: *const c_char, len: usize);
+    fn ccgui_clipboard_get(out: *mut c_char, cap: i32) -> i32;
+}
+
+/// Ask the shim for the keys that have no ASCII code (see `ccgui.h`). Off by default; the CadCraft-only window
+/// leaves it off.
+pub fn set_extended_keys(on: bool) {
+    #[cfg(target_os = "serenity")]
+    // SAFETY: sets one flag in the shim.
+    unsafe {
+        ccgui_set_extended_keys(i32::from(on));
+    }
+    #[cfg(not(target_os = "serenity"))]
+    let _ = on;
+}
+
+/// Put plain text on the desktop clipboard (nothing happens before the window exists).
+pub fn clipboard_set(text: &str) {
+    #[cfg(target_os = "serenity")]
+    // SAFETY: the shim copies `len` bytes out of `text` before it returns.
+    unsafe {
+        ccgui_clipboard_set(text.as_ptr().cast::<c_char>(), text.len());
+    }
+    #[cfg(not(target_os = "serenity"))]
+    let _ = text;
+}
+
+/// The desktop clipboard's plain text, if it holds any (at most 1 MiB is read).
+pub fn clipboard_get() -> Option<String> {
+    #[cfg(target_os = "serenity")]
+    {
+        let mut buf = vec![0u8; 1 << 20];
+        // SAFETY: the shim writes at most `cap` bytes into `buf` and returns how many.
+        let n = unsafe { ccgui_clipboard_get(buf.as_mut_ptr().cast::<c_char>(), buf.len() as i32) };
+        if n <= 0 {
+            return None;
+        }
+        buf.truncate(n as usize);
+        Some(String::from_utf8_lossy(&buf).into_owned())
+    }
+    #[cfg(not(target_os = "serenity"))]
+    None
+}

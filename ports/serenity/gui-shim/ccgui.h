@@ -82,6 +82,13 @@ void ccgui_invalidate(void);
 /* The window size in pixels, or 0 if the window is not up yet. */
 void ccgui_window_size(int* width, int* height);
 
+/* For a host that draws its own text fields (the egui interface): also forward the keys without an ASCII code as
+ * 0x101 Left, 0x102 Right, 0x103 Home, 0x104 End, 0x105 PageUp, 0x106 PageDown, 0x107 Delete (apart from Backspace),
+ * 0x108 Insert, 0x111..0x11c F1..F12, and Ctrl+letter as the lower-case letter. Off by default. */
+void ccgui_set_extended_keys(int on);
+/* The desktop clipboard, plain text (UTF-8, not NUL-terminated). `get` writes at most `cap` bytes and returns how many. */
+void ccgui_clipboard_set(char const* text, unsigned long len);
+int ccgui_clipboard_get(char* out, int cap);
 #ifdef __cplusplus
 }
 #endif

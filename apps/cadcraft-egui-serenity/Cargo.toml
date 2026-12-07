@@ -22,6 +22,7 @@ path = "src/main.rs"
 # everything is SerenityOS-only: elsewhere the binary is a one-line notice (the desktop app is the host there)
 [target.'cfg(target_os = "serenity")'.dependencies]
 cc-ui-egui.workspace = true
+cc-recovery.workspace = true
 cc-render = { workspace = true, features = ["gpu"] }
 cc-serenity-gui.workspace = true
 cc-osmesa = { path = "../../crates/osmesa" }

@@ -367,6 +367,7 @@ name = "cadcraft-egui-serenity"
 version = "0.12.1"
 dependencies = [
  "cc-osmesa",
+ "cc-recovery",
  "cc-render",
  "cc-serenity-gui",
  "cc-ui-egui",

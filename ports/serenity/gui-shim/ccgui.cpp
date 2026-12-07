@@ -17,6 +17,7 @@
 #include <LibGfx/Font/FontDatabase.h>
 #include <LibGfx/Painter.h>
 #include <LibGUI/Application.h>
+#include <LibGUI/Clipboard.h>
 #include <LibCore/StandardPaths.h>
 #include <LibGUI/Desktop.h>
 #include <LibGUI/FilePicker.h>
@@ -61,6 +62,8 @@ int buttons_of(unsigned buttons)
 }
 
 }
+
+static bool g_extended_keys = false;
 
 /* Defined below, after the ABI types it needs; the canvas calls it once per frame, after the blit. */
 static void draw_recorded_text(GUI::Painter& painter);
@@ -143,6 +146,41 @@ public:
     {
         if (!(g_host && g_host->key))
             return;
+        // A host that asked for them (ccgui_set_extended_keys) also gets the keys that have no ASCII code, as codes
+        // above 0xff, Delete apart from Backspace, and Ctrl+letter as the letter. The CadCraft-only window does not
+        // ask, and sees exactly what it saw before.
+        if (g_extended_keys) {
+            int ext = 0;
+            switch (event.key()) {
+            case Key_Left: ext = 0x101; break;
+            case Key_Right: ext = 0x102; break;
+            case Key_Home: ext = 0x103; break;
+            case Key_End: ext = 0x104; break;
+            case Key_PageUp: ext = 0x105; break;
+            case Key_PageDown: ext = 0x106; break;
+            case Key_Delete: ext = 0x107; break;
+            case Key_Insert: ext = 0x108; break;
+            case Key_F1: ext = 0x111; break;
+            case Key_F2: ext = 0x112; break;
+            case Key_F3: ext = 0x113; break;
+            case Key_F4: ext = 0x114; break;
+            case Key_F5: ext = 0x115; break;
+            case Key_F6: ext = 0x116; break;
+            case Key_F7: ext = 0x117; break;
+            case Key_F8: ext = 0x118; break;
+            case Key_F9: ext = 0x119; break;
+            case Key_F10: ext = 0x11a; break;
+            case Key_F11: ext = 0x11b; break;
+            case Key_F12: ext = 0x11c; break;
+            default: break;
+            }
+            if (!ext && (event.modifiers() & Mod_Ctrl) && event.key() >= Key_A && event.key() <= Key_Z)
+                ext = 'a' + (static_cast<int>(event.key()) - static_cast<int>(Key_A));
+            if (ext) {
+                g_host->key(g_ctx, ext, mods_of(static_cast<u8>(event.modifiers())));
+                return;
+            }
+        }
         // The Rust side speaks ASCII, so translate here where the enum is: the key's code point when it has one
         // (letters, digits, punctuation - shift already applied), else the few control keys the command line needs.
         // Passing `KeyCode` as an int was a bug: its ordinals are not ASCII (L is not 0x4c), so every typed command
@@ -396,7 +434,8 @@ extern "C" int ccgui_open_file(char const* title, char const* start_dir, char co
     }
 
     // two different types on the two sides of the ?: (a C string and a ByteString), so name the view explicitly
-    StringView start = Core::StandardPaths::home_directory();
+    auto home = Core::StandardPaths::home_directory(); // kept: a view of the temporary dangled
+    StringView start = home;
     if (start_dir && *start_dir)
         start = StringView { start_dir, strlen(start_dir) };
     auto chosen = GUI::FilePicker::get_open_filepath(g_window, ByteString { title ? title : "Open" }, start, false,
@@ -420,7 +459,8 @@ extern "C" int ccgui_save_file(char const* title, char const* start_dir, char co
 {
     if (!out || cap <= 1)
         return 0;
-    StringView start = Core::StandardPaths::home_directory();
+    auto home = Core::StandardPaths::home_directory(); // kept: a view of the temporary dangled
+    StringView start = home;
     if (start_dir && *start_dir)
         start = StringView { start_dir, strlen(start_dir) };
     // the picker builds the name as "<base>.<extension>" and preselects the base, so split the seed we were given
@@ -463,4 +503,28 @@ extern "C" void ccgui_window_size(int* width, int* height)
         *width = g_canvas ? g_canvas->width() : 0;
     if (height)
         *height = g_canvas ? g_canvas->height() : 0;
+}
+
+extern "C" void ccgui_set_extended_keys(int on)
+{
+    g_extended_keys = on != 0;
+}
+
+extern "C" void ccgui_clipboard_set(char const* text, unsigned long len)
+{
+    if (!s_gui_ready || !text)
+        return;
+    GUI::Clipboard::the().set_plain_text(StringView { text, len });
+}
+
+extern "C" int ccgui_clipboard_get(char* out, int cap)
+{
+    if (!s_gui_ready || !out || cap <= 0)
+        return 0;
+    auto data = GUI::Clipboard::the().fetch_data_and_type();
+    if (!data.mime_type.starts_with("text/"sv))
+        return 0;
+    auto n = min(static_cast<size_t>(cap), data.data.size());
+    memcpy(out, data.data.data(), n);
+    return static_cast<int>(n);
 }
