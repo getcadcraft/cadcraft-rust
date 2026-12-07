@@ -1,7 +1,7 @@
 //! dxf2000.js: a CadCraft drawing → ASCII DXF R2000 (AC1015), written from the model DWG saving builds (dwg_save.rs
 //! with `model_only` + `explode_leaders`), so a DXF 2000 keeps what a DWG keeps. Every object has a handle and its owner.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cc_cad::Doc;
 use cc_cad::entity::Geo;
@@ -9,6 +9,9 @@ use cc_cad::js;
 use cc_io_dwg::value::{Obj, V};
 
 use crate::dwg_save::{SaveOpts, build_model};
+use crate::dxf_binary::{GroupType, text_to_binary_dxf};
+use crate::dxf_keep::{self, EmitOpts, Plan, PlanCtx, Rec as KeepRec, Where};
+use crate::dxfver::{self, DxfVersion};
 use crate::i18n::{self, Catalog};
 use crate::jsv::{self, JsErr, Ov};
 use crate::props;
@@ -35,8 +38,8 @@ fn degv(v: Ov) -> f64 {
 fn fo_or(v: Ov, d: f64) -> String {
     if jsv::truthy(v) { fo(v) } else { fnum(d) }
 }
-/// `enc(s)`: ASCII as is, CR/LF runs as one space, every other UTF-16 unit as \U+XXXX.
-fn enc(v: Ov) -> String {
+/// `enc0(s)`: ASCII as is, CR/LF runs as one space, every other UTF-16 unit as \U+XXXX.
+fn enc_win(v: Ov) -> String {
     let s = if jsv::nullish(v) { String::new() } else { jsv::to_str(v) };
     let mut out = String::with_capacity(s.len());
     let mut in_nl = false;
@@ -57,8 +60,44 @@ fn enc(v: Ov) -> String {
     }
     out
 }
-fn enc_s(s: &str) -> String {
-    enc(Some(&V::from(s)))
+/// `encU(s)`: text for a 2007 and later file, which is UTF-8: every character as it is; only control characters keep an
+/// escape.
+fn enc_utf8(v: Ov) -> String {
+    let s = if jsv::nullish(v) { String::new() } else { jsv::to_str(v) };
+    let mut out = String::with_capacity(s.len());
+    let mut in_nl = false;
+    for ch in s.chars() {
+        if ch == '\r' || ch == '\n' {
+            if !in_nl {
+                out.push(' ');
+            }
+            in_nl = true;
+            continue;
+        }
+        in_nl = false;
+        let u = u32::from(ch);
+        if u <= 0x1f || u == 0x7f {
+            out.push_str(&format!("\\U+{u:04X}"));
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+/// The string coder of one version (2007 and later is UTF-8).
+fn encd(v: Ov, utf8: bool) -> String {
+    if utf8 { enc_utf8(v) } else { enc_win(v) }
+}
+/// The `$…` names already in the header written so far (the JS `written()` scan of its lines).
+fn written_header_names(out: &str) -> HashSet<String> {
+    let mut names = HashSet::new();
+    let mut lines = out.split("\r\n");
+    while let (Some(c), Some(v)) = (lines.next(), lines.next()) {
+        if js::trim(c) == "9" {
+            names.insert(js::trim(v).to_uppercase());
+        }
+    }
+    names
 }
 fn is_standard(v: Ov) -> bool {
     jsv::to_str(v).eq_ignore_ascii_case("standard")
@@ -79,6 +118,95 @@ fn layer_name(n: Ov) -> String {
 }
 fn hex(n: u64) -> String {
     format!("{n:X}")
+}
+
+/// The handles the writer gives its own records (the JS `KM`), for renaming a kept pointer.
+#[derive(Default)]
+struct Maps {
+    rec: HashMap<String, String>,
+    layer: HashMap<String, String>,
+    style: HashMap<String, String>,
+    dim: HashMap<String, String>,
+    app: HashMap<String, String>,
+    /// every handle kept things may name: the kept set plus our own entities
+    valid: HashSet<u64>,
+    layer_t: String,
+    root: String,
+    mls_d: String,
+}
+
+/// `mapPtr(hv)`: the handle to write for a pointer of a kept record.
+fn map_ptr(plan: Option<&Plan>, maps: &Maps, hv: &str) -> Option<String> {
+    let p = plan?;
+    if !p.layer_t_h.is_empty() && hv == p.layer_t_h {
+        return Some(maps.layer_t.clone());
+    }
+    if dxf_keep::hex_num(hv).is_some_and(|k| maps.valid.contains(&k)) {
+        return Some(hv.to_string());
+    }
+    if hv == p.root_h {
+        return Some(maps.root.clone());
+    }
+    if !p.mls_dict_h.is_empty() && hv == p.mls_dict_h {
+        return Some(maps.mls_d.clone());
+    }
+    let rec = p.rec_name.get(hv)?;
+    let key = rec.1.to_uppercase();
+    match rec.0.as_str() {
+        "BLOCK_RECORD" => maps.rec.get(&key).cloned(),
+        "LAYER" => maps.layer.get(&key).cloned(),
+        "STYLE" => maps.style.get(&key).cloned(),
+        "DIMSTYLE" => maps.dim.get(&key).cloned(),
+        "APPID" => maps.app.get(&key).cloned(),
+        _ => None,
+    }
+}
+
+/// A kept linetype record's dash lengths (49) vs these elements' (within 1e-9 of their size)?
+fn same_dashes(g: &[(i64, V)], els: &[V]) -> bool {
+    let d: Vec<f64> = g
+        .iter()
+        .filter(|(c, _)| *c == 49)
+        .map(|(_, v)| match v {
+            V::Num(x) => *x,
+            other => jsv::parse_float(&sv(Some(other))),
+        })
+        .collect();
+    d.len() == els.len()
+        && d.iter().zip(els).all(|(x, e)| {
+            let l = jsv::to_num(jsv::get(Some(e), "length"));
+            (x - l).abs() <= 1e-9 * (1.0 + x.abs())
+        })
+}
+
+/// One kept record into the file (the JS `emitRaw` with the writer's coder and pointer map).
+#[allow(clippy::too_many_arguments)]
+fn emit_kept(
+    w: &mut W,
+    item: &KeepRec,
+    plan: Option<&Plan>,
+    maps: &Maps,
+    owner: Option<&str>,
+    paper: Option<bool>,
+    layer_keys: &HashSet<String>,
+    lt_set: &HashSet<String>,
+) {
+    let utf8 = w.utf8;
+    let enc = move |s: &str| encd(Some(&V::from(s)), utf8);
+    let mp = |hv: &str| map_ptr(plan, maps, hv);
+    let layer_ok = |n: &str| layer_keys.contains(&n.to_uppercase());
+    let lt_ok = |n: &str| {
+        let x = n.to_uppercase();
+        x == "BYLAYER" || x == "BYBLOCK" || x == "CONTINUOUS" || lt_set.contains(&x)
+    };
+    let o = EmitOpts {
+        enc: &enc as &dyn Fn(&str) -> String,
+        owner,
+        paper,
+        layer_ok: Some(&layer_ok as &dyn Fn(&str) -> bool),
+        lt_ok: Some(&lt_ok as &dyn Fn(&str) -> bool),
+    };
+    dxf_keep::emit_raw(&mut |c, v| w.w(c, v), item, &mp, &o);
 }
 
 #[derive(Clone, Default)]
@@ -106,6 +234,12 @@ struct W {
     /// the file so far: every line followed by CR LF (the JS joins an array of lines)
     out: String,
     seed: u64,
+    /// handles the opened file had and this writer keeps: never reused for a new object
+    kept: HashSet<u64>,
+    /// the highest kept handle (the new ones start above it)
+    top_kept: u64,
+    /// 2007 and later: the text is UTF-8
+    utf8: bool,
     lt_names: Vec<String>,
     layer_h: HashMap<String, String>,
     clips: Vec<Clip>,
@@ -113,6 +247,13 @@ struct W {
 }
 
 impl W {
+    /// [`encd`] with this file's version.
+    fn encv(&self, v: Ov) -> String {
+        encd(v, self.utf8)
+    }
+    fn encs(&self, s: &str) -> String {
+        self.encv(Some(&V::from(s)))
+    }
     fn w(&mut self, code: i64, v: impl AsRef<str>) {
         self.code(code);
         self.out.push_str(v.as_ref());
@@ -158,6 +299,9 @@ impl W {
         self.w(code, sv(v));
     }
     fn h(&mut self) -> String {
+        while self.kept.contains(&self.seed) {
+            self.seed = self.seed.saturating_add(1);
+        }
         let s = hex(self.seed);
         self.seed = self.seed.saturating_add(1);
         s
@@ -180,16 +324,37 @@ impl W {
         }
     }
     fn table(&mut self, name: &str, th: &str, n: usize) {
+        self.table_x(name, th, n, None);
+    }
+    /// [`W::table`] with a kept extension dictionary (`xd`) and, for DIMSTYLE, its own subclass.
+    fn table_x(&mut self, name: &str, th: &str, n: usize, xd: Option<&str>) {
         self.w(0, "TABLE");
         self.w(2, name);
         self.w(5, th);
+        if let Some(xd) = xd {
+            self.w(102, "{ACAD_XDICTIONARY");
+            self.w(360, xd);
+            self.w(102, "}");
+        }
         self.w(330, "0");
         self.w(100, "AcDbSymbolTable");
         self.wn(70, jsv::us2f(n));
+        if name == "DIMSTYLE" {
+            self.w(100, "AcDbDimStyleTable");
+        }
     }
     fn entry(&mut self, typ: &str, eh: &str, th: &str, sub: &str, name: &str, flags: f64) {
+        self.entry_x(typ, eh, th, sub, name, flags, None);
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn entry_x(&mut self, typ: &str, eh: &str, th: &str, sub: &str, name: &str, flags: f64, xd: Option<&str>) {
         self.w(0, typ);
         self.w(if typ == "DIMSTYLE" { 105 } else { 5 }, eh);
+        if let Some(xd) = xd {
+            self.w(102, "{ACAD_XDICTIONARY");
+            self.w(360, xd);
+            self.w(102, "}");
+        }
         self.w(330, th);
         self.w(100, "AcDbSymbolTableRecord");
         self.w(100, sub);
@@ -221,7 +386,8 @@ impl W {
             self.w(67, "1");
         }
         let ln = layer_name(Some(&jsv::orv(g("layer"), V::from("0"))));
-        self.w(8, enc_s(&ln));
+        let ln = self.encs(&ln);
+        self.w(8, ln);
         if let Some(lt) = self.lt_name(g("linetype")) {
             self.w(6, lt);
         }
@@ -265,7 +431,7 @@ impl W {
                 let cs = sv(code);
                 let c = jsv::num(code);
                 let out = match c {
-                    Some(1000.0) => enc(v),
+                    Some(1000.0) => self.encv(v),
                     Some(1040.0) => fnum(jsv::to_num(v)),
                     Some(1070.0) => int32s(v),
                     _ => sv(v),
@@ -279,7 +445,8 @@ impl W {
         self.th(e);
         self.p(10, g("insert"));
         self.wfo(40, g("height"));
-        self.w(1, enc(g("value")));
+        let tv = self.encv(g("value"));
+        self.w(1, tv);
         if jsv::truthy(g("rotation")) {
             self.wf(50, degv(g("rotation")));
         }
@@ -289,7 +456,8 @@ impl W {
         if jsv::truthy(g("oblique")) {
             self.wf(51, degv(g("oblique")));
         }
-        self.w(7, if jsv::truthy(g("style")) { enc(g("style")) } else { "Standard".into() });
+        let st = if jsv::truthy(g("style")) { self.encv(g("style")) } else { "Standard".into() };
+        self.w(7, st);
         if jsv::truthy(g("hAlign")) {
             self.wv(72, g("hAlign"));
         }
@@ -403,7 +571,7 @@ impl W {
                 self.wfo_or(41, g("width"), 0.0);
                 self.w(71, if jsv::truthy(g("attach")) { sv(g("attach")) } else { "1".into() });
                 self.w(72, "1");
-                let v = enc(g("value"));
+                let v = self.encv(g("value"));
                 let len = v.len();
                 let mut i = 0usize;
                 while i.saturating_add(250) < len {
@@ -412,7 +580,8 @@ impl W {
                 }
                 let last = (len.saturating_sub(1) / 250).saturating_mul(250);
                 self.w(1, v.get(last..).unwrap_or(""));
-                self.w(7, if jsv::truthy(g("style")) { enc(g("style")) } else { "Standard".into() });
+                let st = if jsv::truthy(g("style")) { self.encv(g("style")) } else { "Standard".into() };
+                self.w(7, st);
                 if jsv::truthy(g("xAxis")) {
                     self.p(11, g("xAxis"));
                 }
@@ -436,8 +605,10 @@ impl W {
                 self.w(100, "AcDbText");
                 self.text_body(e);
                 self.w(100, "AcDbAttributeDefinition");
-                self.w(3, enc(g("prompt")));
-                self.w(2, enc(g("tag")));
+                let pr = self.encv(g("prompt"));
+                let tg = self.encv(g("tag"));
+                self.w(3, pr);
+                self.w(2, tg);
                 self.w(70, int32s(g("flags")));
                 if jsv::truthy(g("vAlign")) {
                     self.wv(74, g("vAlign"));
@@ -450,7 +621,9 @@ impl W {
                 if !atts.is_empty() {
                     self.w(66, "1");
                 }
-                self.w(2, enc_s(&block_name(g("block"))));
+                let bn = block_name(g("block"));
+                let bn = self.encs(&bn);
+                self.w(2, bn);
                 self.p(10, g("insert"));
                 let sc = g("scale");
                 for (c, k) in [(41, "x"), (42, "y"), (43, "z")] {
@@ -472,7 +645,8 @@ impl W {
                         self.w(100, "AcDbText");
                         self.text_body(a);
                         self.w(100, "AcDbAttribute");
-                        self.w(2, enc(jsv::get(Some(a), "tag")));
+                        let tg = self.encv(jsv::get(Some(a), "tag"));
+                        self.w(2, tg);
                         self.w(70, int32s(jsv::get(Some(a), "flags")));
                         if jsv::truthy(jsv::get(Some(a), "vAlign")) {
                             self.wv(74, jsv::get(Some(a), "vAlign"));
@@ -504,7 +678,8 @@ impl W {
                 self.w(220, "0.0");
                 self.w(230, "1.0");
                 let pat = jsv::orv(g("pattern"), V::from("SOLID"));
-                self.w(2, enc(Some(&pat)));
+                let pt = self.encv(Some(&pat));
+                self.w(2, pt);
                 self.w(70, if jsv::truthy(g("solid")) { "1" } else { "0" });
                 self.w(71, "0");
                 let loops = jsv::arr(g("loops"));
@@ -553,18 +728,22 @@ impl W {
             "DIMENSION" => {
                 self.head("DIMENSION", e, owner, paper);
                 self.w(100, "AcDbDimension");
-                self.w(2, enc_s(&block_name(g("block"))));
+                let bn = block_name(g("block"));
+                let bn = self.encs(&bn);
+                self.w(2, bn);
                 self.p(10, g("defPoint"));
                 self.p(11, g("textMid"));
                 let fl = jsv::nnv(g("flags"), g("dimType").cloned().unwrap_or(V::Null));
                 self.wv(70, Some(&fl));
                 if jsv::truthy(g("text")) {
-                    self.w(1, enc(g("text")));
+                    let tx = self.encv(g("text"));
+                    self.w(1, tx);
                 }
                 if jsv::truthy(g("textRotation")) {
                     self.wf(53, degv(g("textRotation")));
                 }
-                self.w(3, if jsv::truthy(g("style")) && !is_standard(g("style")) { enc(g("style")) } else { "Standard".into() });
+                let st = if jsv::truthy(g("style")) && !is_standard(g("style")) { self.encv(g("style")) } else { "Standard".into() };
+                self.w(3, st);
                 let k = jsv::i32_of(jsv::to_num(g("dimType"))) & 7;
                 match k {
                     0 | 1 => {
@@ -694,16 +873,79 @@ pub fn write_dxf2000(doc: &Doc) -> Result<(String, serde_json::Value), JsErr> {
     write_dxf2000_with(doc, Catalog::current())
 }
 
+/// What `writeDxf2000`'s `opts` carry: the version written (`"2000"` default | `"2004"` | `"2007"` | `"2010"` |
+/// `"2013"` | `"2018"`), whether the bytes are binary DXF, and whether kept objects are left out.
+#[derive(Clone, Debug)]
+pub struct DxfOpts {
+    pub version: String,
+    pub binary: bool,
+    pub no_keep: bool,
+}
+impl Default for DxfOpts {
+    fn default() -> Self {
+        DxfOpts { version: "2000".into(), binary: false, no_keep: false }
+    }
+}
+
+/// A drawing → a DXF file of the chosen version, text or binary, and its report (`writeDxf2000(doc, { version })` plus
+/// `textToBinaryDxf`).
+pub fn write_dxf_version(doc: &Doc, version: &str, binary: bool) -> Result<(Vec<u8>, serde_json::Value), JsErr> {
+    write_dxf_version_with(doc, &DxfOpts { version: version.into(), binary, no_keep: false }, Catalog::current())
+}
+
+/// [`write_dxf_version`] with a catalog for the notes.
+pub fn write_dxf_version_with(doc: &Doc, opts: &DxfOpts, cat: &Catalog) -> Result<(Vec<u8>, serde_json::Value), JsErr> {
+    let (text, rep) = write_text(doc, opts, cat)?;
+    let bytes = if opts.binary { text_to_binary_dxf(&text, false)? } else { text.into_bytes() };
+    Ok((bytes, rep))
+}
+
 /// `writeDxf2000` with a catalog for the notes.
-#[allow(clippy::too_many_lines)]
 pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_json::Value), JsErr> {
-    let built = build_model(doc, &SaveOpts { model_only: true, explode_leaders: true, ..SaveOpts::default() }, cat)?;
+    write_text(doc, &DxfOpts::default(), cat)
+}
+
+/// The ASCII DXF of one version (`writeDxf2000`'s body).
+#[allow(clippy::too_many_lines)]
+fn write_text(doc: &Doc, opts: &DxfOpts, cat: &Catalog) -> Result<(String, serde_json::Value), JsErr> {
+    let v: DxfVersion = dxfver::dxf_version(&opts.version).unwrap_or(dxfver::DXF_VERSIONS[5]);
+    let mut so = SaveOpts { model_only: true, explode_leaders: true, ..SaveOpts::default() };
+    if v.num > 1015 {
+        so.version = v.key.to_string();
+    }
+    let built = build_model(doc, &so, cat)?;
     let model = V::Obj(built.model);
     let counts = built.counts;
     let tables = jsv::get(Some(&model), "tables");
     let tget = |k: &str| jsv::get(tables, k);
-    let mut w =
-        W { out: String::with_capacity(1 << 20), seed: 1, lt_names: Vec::new(), layer_h: HashMap::new(), clips: Vec::new(), skipped: 0.0 };
+    let blocks = jsv::arr(jsv::get(Some(&model), "blocks"));
+    let name_of = |b: &V| sv(jsv::get(Some(b), "name"));
+    // ORS3.4: entities, objects, records and variables of the opened file that CadCraft does not model (dxf-keep.rs)
+    let mut layer_keys: HashSet<String> = HashSet::from(["0".to_string()]);
+    for l in jsv::arr(tget("layers")) {
+        layer_keys.insert(jsv::upper(&sv(jsv::get(Some(l), "name"))));
+    }
+    let block_keys: HashSet<String> = blocks.iter().map(|b| jsv::upper(&name_of(b))).collect();
+    let layer_ok = |n: &str| layer_keys.contains(&n.to_uppercase());
+    let block_ok = |n: &str| block_keys.contains(&n.to_uppercase());
+    let keep_v = if opts.no_keep { None } else { doc.meta.get("dxfKeep").map(jsv::from_json) };
+    let keep = dxf_keep::Keep::from_v(keep_v.as_ref());
+    let plan: Option<Plan> = keep.as_ref().map(|k| {
+        dxf_keep::plan_keep(Some(k), v, &PlanCtx { ent_handles: HashSet::new(), layer_ok: Some(&layer_ok), block_ok: Some(&block_ok) })
+    });
+    let kept: HashSet<u64> = plan.as_ref().map_or_else(HashSet::new, |p| p.handles.clone());
+    let top_kept = kept.iter().copied().max().unwrap_or(0);
+    let mut w = W {
+        out: String::with_capacity(1 << 20),
+        seed: top_kept.saturating_add(1),
+        kept,
+        top_kept,
+        utf8: v.utf8,
+        lt_names: Vec::new(),
+        layer_h: HashMap::new(),
+        clips: Vec::new(),
+        skipped: 0.0,
+    };
     let names = [
         "vportT", "ltypeT", "layerT", "styleT", "viewT", "ucsT", "appidT", "dimT", "brT", "vport", "byBlock", "byLayer", "cont", "style",
         "dim", "nod", "groups", "layoutsD", "mlsD", "mls",
@@ -716,8 +958,6 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     let hk = |k: &str| hh.get(k).cloned().unwrap_or_default();
 
     // blocks: the model, the sheets (*Paper_Space…), the rest
-    let blocks = jsv::arr(jsv::get(Some(&model), "blocks"));
-    let name_of = |b: &V| sv(jsv::get(Some(b), "name"));
     let is_space = |n: &str| n.strip_prefix("*Paper_Space").is_some_and(|r| r.bytes().all(|c| c.is_ascii_digit()));
     let ms_i = blocks.iter().position(|b| name_of(b) == "*Model_Space");
     let placeholder = V::Obj(cc_io_dwg::obj! { "name" => "*Paper_Space", "entities" => V::Arr(Vec::new()) });
@@ -785,6 +1025,17 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         }
     }
     let mut apps: Vec<String> = vec!["ACAD".into(), "CADCRAFT".into()];
+    // the drawing's own registered applications (0.12.1 keeps them even when nothing uses them)
+    if let Some(serde_json::Value::Array(list)) = doc.meta.get("regapps") {
+        for a in list {
+            if let Some(n) = a.as_str() {
+                let up = n.to_uppercase();
+                if !up.is_empty() && !apps.contains(&up) {
+                    apps.push(up);
+                }
+            }
+        }
+    }
     fn collect(ents: &[V], apps: &mut Vec<String>) {
         for e in ents {
             if let Some(x) = jsv::obj(jsv::get(Some(e), "xdata")) {
@@ -808,7 +1059,7 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     w.w(0, "SECTION");
     w.w(2, "HEADER");
     w.w(9, "$ACADVER");
-    w.w(1, "AC1015");
+    w.w(1, v.ac);
     w.w(9, "$DWGCODEPAGE");
     w.w(3, "ANSI_1252");
     w.w(9, "$HANDSEED");
@@ -859,14 +1110,84 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     w.w(8, "0");
     w.w(9, "$TILEMODE");
     w.w(70, "1");
+    {
+        // ORS3.4: the variables this version has, then the file's own that were not written above (and exist in this version)
+        let have = written_header_names(&w.out);
+        dxfver::version_header(v, &|n| have.contains(&n.to_uppercase()), |c, val| w.w(i64::from(c), val));
+        if let Some(p) = plan.as_ref() {
+            let have = written_header_names(&w.out);
+            for var in &p.header {
+                let nm = var.n.to_uppercase();
+                if have.contains(&nm)
+                    || matches!(nm.as_str(), "$ACADVER" | "$DWGCODEPAGE" | "$HANDSEED")
+                    || dxfver::header_min_version(&nm) > v.num
+                {
+                    continue;
+                }
+                w.w(9, var.n.clone());
+                for (c, x) in &var.g {
+                    match x {
+                        V::Str(s) => {
+                            let t = w.encv(Some(&V::from(s.as_str())));
+                            w.w(*c, t);
+                        }
+                        V::Num(n) => w.w(*c, js::num_to_string(*n)),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
     w.w(0, "ENDSEC");
     w.w(0, "SECTION");
     w.w(2, "CLASSES");
+    // the classes of the objects every file here holds (the layouts), as AutoCAD lists them
+    for (dxf, cpp) in
+        [("ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault"), ("ACDBPLACEHOLDER", "AcDbPlaceHolder"), ("LAYOUT", "AcDbLayout")]
+    {
+        w.w(0, "CLASS");
+        w.w(1, dxf);
+        w.w(2, cpp);
+        w.w(3, "ObjectDBX Classes");
+        w.w(90, "0");
+        w.w(91, "0");
+        w.w(280, "0");
+        w.w(281, "0");
+    }
+    if let Some(p) = plan.as_ref() {
+        // ORS3.4: the file's other classes (those of its kept objects), as they were
+        let own = ["ACDBDICTIONARYWDFLT", "ACDBPLACEHOLDER", "LAYOUT", "PDFDEFINITION", "PDFUNDERLAY", "SCALE", "GEODATA"];
+        for c in &p.classes {
+            let nm = c.iter().find(|(code, _)| *code == 1).map_or_else(String::new, |(_, x)| jsv::upper(&sv(Some(x))));
+            if own.contains(&nm.as_str()) {
+                continue;
+            }
+            w.w(0, "CLASS");
+            for (code, x) in c {
+                match x {
+                    V::Str(s) => {
+                        let t = w.encv(Some(&V::from(s.as_str())));
+                        w.w(*code, t);
+                    }
+                    V::Num(n) => w.w(*code, js::num_to_string(*n)),
+                    _ => {}
+                }
+            }
+        }
+    }
     w.w(0, "ENDSEC");
 
     // TABLES
     w.w(0, "SECTION");
     w.w(2, "TABLES");
+    let mut maps = Maps {
+        valid: plan.as_ref().map_or_else(HashSet::new, |p| p.handles.clone()),
+        layer_t: hk("layerT"),
+        root: hk("nod"),
+        mls_d: hk("mlsD"),
+        ..Maps::default()
+    };
+    let lt_set: HashSet<String> = w.lt_names.iter().cloned().collect();
     let e0 = if jsv::truthy(hg("EXTMIN")) { hg("EXTMIN").cloned().unwrap_or(V::Null) } else { jsv::p2(0.0, 0.0) };
     let e1 = if jsv::truthy(hg("EXTMAX")) { hg("EXTMAX").cloned().unwrap_or(V::Null) } else { jsv::p2(12.0, 9.0) };
     let ex = |p: &V, k: &str| jsv::to_num(jsv::get(Some(p), k));
@@ -876,7 +1197,7 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         _ => vec![V::Obj(cc_io_dwg::obj! { "lowerLeft" => jsv::p2(0.0, 0.0), "upperRight" => jsv::p2(1.0, 1.0), "aspect" => 1.5 })],
     };
     let (vport_t, vport_h) = (hk("vportT"), hk("vport"));
-    w.table("VPORT", &vport_t, actives.len());
+    w.table("VPORT", &vport_t, actives.len().saturating_add(plan.as_ref().map_or(0, |p| p.vports.len())));
     for (k, v) in actives.iter().enumerate() {
         let gv = |n: &str| jsv::get(Some(v), n);
         let eh = if k > 0 { w.h() } else { vport_h.clone() };
@@ -923,11 +1244,16 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
                 for it in jsv::arr(x.get(app)) {
                     let code = jsv::at(Some(it), 0);
                     let val = jsv::at(Some(it), 1);
-                    let out = if jsv::num(code) == Some(1000.0) { enc(val) } else { sv(val) };
+                    let out = if jsv::num(code) == Some(1000.0) { w.encv(val) } else { sv(val) };
                     let cs = sv(code);
                     w.w_str_code(&cs, &out);
                 }
             }
+        }
+    }
+    if let Some(p) = plan.as_ref() {
+        for r in &p.vports {
+            emit_kept(&mut w, r, plan.as_ref(), &maps, Some(&vport_t), None, &layer_keys, &lt_set);
         }
     }
     w.w(0, "ENDTAB");
@@ -943,12 +1269,25 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     }
     for l in lts {
         let gl = |k: &str| jsv::get(Some(l), k);
+        let els = jsv::arr(gl("elements"));
+        // ORS3.4: a linetype the file drew with shapes or text comes back as the file had it, while its dashes are what they were
+        let raw_lt = plan.as_ref().and_then(|p| {
+            p.ltypes.iter().find(|r| {
+                r.g.iter().find(|(c, _)| *c == 2).map_or_else(String::new, |(_, v)| sv(Some(v))).trim().to_uppercase()
+                    == sv(gl("name")).trim().to_uppercase()
+                    && same_dashes(&r.g, els)
+            })
+        });
+        if let Some(r) = raw_lt {
+            emit_kept(&mut w, r, plan.as_ref(), &maps, Some(&ltype_t), None, &layer_keys, &lt_set);
+            continue;
+        }
         let eh = w.h();
         w.entry("LTYPE", &eh, &ltype_t, "AcDbLinetypeTableRecord", &sv(gl("name")), 0.0);
         let d = if jsv::truthy(gl("description")) { gl("description") } else { gl("name") };
-        w.w(3, enc(d));
+        let d = w.encv(d);
+        w.w(3, d);
         w.w(72, "65");
-        let els = jsv::arr(gl("elements"));
         w.wn(73, jsv::us2f(els.len()));
         w.wfo(40, gl("patternLength"));
         for x in els {
@@ -960,7 +1299,8 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     let ls = jsv::arr(tget("layers"));
     let has_zero = ls.iter().any(|l| jsv::s(jsv::get(Some(l), "name")) == Some("0"));
     let layer_t = hk("layerT");
-    w.table("LAYER", &layer_t, ls.len().saturating_add(if has_zero { 0 } else { 1 }));
+    let layer_xd = plan.as_ref().and_then(|p| p.xd.get("T:LAYER")).map(String::as_str);
+    w.table_x("LAYER", &layer_t, ls.len().saturating_add(if has_zero { 0 } else { 1 }), layer_xd);
     if !has_zero {
         let eh = w.h();
         w.entry("LAYER", &eh, &layer_t, "AcDbLayerTableRecord", "0", 0.0);
@@ -973,10 +1313,13 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         let gl = |k: &str| jsv::get(Some(l), k);
         let lh = w.h();
         w.layer_h.insert(jsv::upper(&sv(gl("name"))), lh.clone());
+        maps.layer.insert(jsv::upper(&sv(gl("name"))), lh.clone());
         let flags = (if jsv::truthy(gl("frozen")) { 1 } else { 0 })
             | (if jsv::truthy(gl("frozenInNewViewports")) { 2 } else { 0 })
             | (if jsv::truthy(gl("locked")) { 4 } else { 0 });
-        w.entry("LAYER", &lh, &layer_t, "AcDbLayerTableRecord", &enc_s(&layer_name(gl("name"))), f64::from(flags));
+        let ln = w.encs(&layer_name(gl("name")));
+        let xd = plan.as_ref().and_then(|p| p.xd.get(&format!("L:{}", jsv::upper(&sv(gl("name")))))).map(String::as_str);
+        w.entry_x("LAYER", &lh, &layer_t, "AcDbLayerTableRecord", &ln, f64::from(flags), xd);
         let ci = jsv::nnv(jsv::get(gl("color"), "index"), V::Num(7.0));
         let ci2 = if ci.truthy() { ci } else { V::Num(7.0) };
         if jsv::truthy(gl("off")) {
@@ -1014,6 +1357,7 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
             None => style_h.push((k, h)),
         }
     }
+    maps.style = style_h.iter().cloned().collect();
     let sh_of = |k: &str| style_h.iter().find(|(n, _)| n == k).map(|(_, h)| h.clone());
     let style_t = hk("styleT");
     w.table("STYLE", &style_t, styles_in.len().saturating_add(1));
@@ -1024,14 +1368,16 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     for x in &styles_in {
         let gx = |k: &str| jsv::get(Some(x), k);
         let eh = sh_of(&jsv::upper(&sv(gx("name")))).unwrap_or_default();
-        w.entry("STYLE", &eh, &style_t, "AcDbTextStyleTableRecord", &enc(gx("name")), 0.0);
+        let nm = w.encv(gx("name"));
+        w.entry("STYLE", &eh, &style_t, "AcDbTextStyleTableRecord", &nm, 0.0);
         w.wfo_or(40, gx("height"), 0.0);
         w.wfo_or(41, gx("widthFactor"), 1.0);
         w.wf(50, deg(jsv::or(gx("oblique"), 0.0)));
         w.w(71, "0");
         w.w(42, "2.5");
         let font = jsv::orv(gx("font"), V::from("txt"));
-        w.w(3, enc(Some(&font)));
+        let font = w.encv(Some(&font));
+        w.w(3, font);
         w.w(4, "");
     }
     w.w(0, "ENDTAB");
@@ -1041,7 +1387,8 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     for v in views {
         let gv = |k: &str| jsv::get(Some(v), k);
         let eh = w.h();
-        w.entry("VIEW", &eh, &view_t, "AcDbViewTableRecord", &enc(gv("name")), if jsv::truthy(gv("paperSpace")) { 1.0 } else { 0.0 });
+        let nm = w.encv(gv("name"));
+        w.entry("VIEW", &eh, &view_t, "AcDbViewTableRecord", &nm, if jsv::truthy(gv("paperSpace")) { 1.0 } else { 0.0 });
         w.wfo(40, gv("height"));
         w.wfo(10, jsv::get(gv("center"), "x"));
         w.wfo(20, jsv::get(gv("center"), "y"));
@@ -1079,7 +1426,8 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     for u in ucs_t {
         let gu = |k: &str| jsv::get(Some(u), k);
         let eh = w.h();
-        w.entry("UCS", &eh, &ucs_th, "AcDbUCSTableRecord", &enc(gu("name")), 0.0);
+        let nm = w.encv(gu("name"));
+        w.entry("UCS", &eh, &ucs_th, "AcDbUCSTableRecord", &nm, 0.0);
         let ya = if jsv::truthy(gu("yAxis")) {
             gu("yAxis").cloned().unwrap_or(V::Null)
         } else {
@@ -1098,6 +1446,7 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     let appid_t = hk("appidT");
     w.table("APPID", &appid_t, app_h.len());
     for (a, ah) in &app_h {
+        maps.app.insert(jsv::upper(a), ah.clone());
         w.entry("APPID", ah, &appid_t, "AcDbRegAppTableRecord", a, 0.0);
     }
     w.w(0, "ENDTAB");
@@ -1112,14 +1461,15 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         let gd = |n: &str| jsv::get(Some(d), n);
         let std = is_standard(gd("name"));
         let eh = if std && k == 0 { hk("dim") } else { w.h() };
-        let nm = if std { "Standard".to_string() } else { enc(gd("name")) };
+        maps.dim.insert(jsv::upper(&sv(gd("name"))), eh.clone());
+        let nm = if std { "Standard".to_string() } else { w.encv(gd("name")) };
         w.entry("DIMSTYLE", &eh, &dim_t, "AcDbDimStyleTableRecord", &nm, 0.0);
         let vars = if jsv::truthy(gd("vars")) { gd("vars").cloned().unwrap_or(V::Null) } else { V::Obj(Obj::new()) };
         let mut st = Obj::new();
         props::st_from_vars(Some(&vars), &mut st);
         for (code, v) in props::dimstyle_pairs(Some(&st), false) {
             let out = match &v {
-                V::Str(_) => enc(Some(&v)),
+                V::Str(_) => w.encv(Some(&v)),
                 V::Num(x) if x.is_finite() && x.fract() == 0.0 => js::num_to_string(*x),
                 _ => fo(Some(&v)),
             };
@@ -1136,8 +1486,29 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     w.table("BLOCK_RECORD", &br_t, rec.len());
     for (b, _) in &list {
         let r = rec_of(&name_of(b));
-        w.entry("BLOCK_RECORD", &r.br, &br_t, "AcDbBlockTableRecord", &enc_s(&block_name(jsv::get(Some(b), "name"))), 0.0);
+        let un = jsv::upper(&name_of(b));
+        maps.rec.insert(un.clone(), r.br.clone());
+        let bn = w.encs(&block_name(jsv::get(Some(b), "name")));
+        let xd = plan.as_ref().and_then(|p| p.xd.get(&format!("B:{un}"))).map(String::as_str);
+        w.entry_x("BLOCK_RECORD", &r.br, &br_t, "AcDbBlockTableRecord", &bn, 0.0, xd);
+        if v.block_flags {
+            w.w(280, "1");
+            w.w(281, "0");
+        }
         w.w(340, r.layout.clone().unwrap_or_else(|| "0".into()));
+    }
+    if let Some(p) = plan.as_ref() {
+        // ORS3.4: tables CadCraft has no use for
+        for (_, t) in &p.tables {
+            let th = t.g.iter().find(|(c, _)| *c == 5).map_or_else(String::new, |(_, x)| sv(Some(x)));
+            let head = KeepRec { t: "TABLE".into(), g: t.g.clone() };
+            emit_kept(&mut w, &head, plan.as_ref(), &maps, None, None, &layer_keys, &lt_set);
+            for r in &t.recs {
+                let owner = if th.is_empty() { None } else { Some(th.as_str()) };
+                emit_kept(&mut w, r, plan.as_ref(), &maps, owner, None, &layer_keys, &lt_set);
+            }
+            w.w(0, "ENDTAB");
+        }
     }
     w.w(0, "ENDTAB");
     w.w(0, "ENDSEC");
@@ -1145,11 +1516,18 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     // BLOCKS: every record's BLOCK / ENDBLK; plain blocks and the other sheets hold their objects here
     w.w(0, "SECTION");
     w.w(2, "BLOCKS");
+    // a sheet's name → the block that is its paper space (the JS `layoutSpace`)
+    let layout_space = |name: Option<&str>| -> usize {
+        match name {
+            None => first_space,
+            Some(nm) => layouts.iter().find(|l| l.tab > 0.0 && l.name.eq_ignore_ascii_case(nm)).map_or(first_space, |l| l.space),
+        }
+    };
     for (i, (b, kind)) in list.iter().enumerate() {
         let n = name_of(b);
         let r = rec_of(&n);
         let is_paper = *kind == Kind::Space;
-        let name = enc_s(&block_name(jsv::get(Some(b), "name")));
+        let name = w.encs(&block_name(jsv::get(Some(b), "name")));
         w.w(0, "BLOCK");
         w.w(5, r.block.clone());
         w.w(330, r.br.clone());
@@ -1168,10 +1546,34 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         w.wn(70, f64::from((if anon { 1 } else { 0 }) | (if has_att { 2 } else { 0 }) | (if xref { 4 } else { 0 })));
         w.p(10, jsv::get(Some(b), "base"));
         w.w(3, name);
-        w.w(1, if xref { enc(Some(&jsv::orv(jsv::get(Some(b), "xrefPath"), V::from("")))) } else { String::new() });
+        let xp = if xref { w.encv(Some(&jsv::orv(jsv::get(Some(b), "xrefPath"), V::from("")))) } else { String::new() };
+        w.w(1, xp);
         if *kind != Kind::Ms && i != first_space && !xref {
             for e in ents {
                 w.entity(e, &r.br, is_paper);
+            }
+        }
+        // ORS3.4: the file's entities CadCraft does not model, in the block or sheet they were in (a sheet that is gone
+        // takes its kept entities with it)
+        if *kind != Kind::Ms && i != first_space {
+            for q in plan.as_ref().map_or(&[][..], |p| p.ents.as_slice()) {
+                let here = match (&q.where_, is_paper) {
+                    (Where::Layout(name), true) => layout_space(name.as_deref()) == i,
+                    (Where::Block(bn), false) => bn.eq_ignore_ascii_case(&n),
+                    _ => false,
+                };
+                if here {
+                    emit_kept(
+                        &mut w,
+                        &KeepRec { t: q.t.clone(), g: q.g.clone() },
+                        plan.as_ref(),
+                        &maps,
+                        Some(&r.br),
+                        Some(is_paper),
+                        &layer_keys,
+                        &lt_set,
+                    );
+                }
             }
         }
         w.w(0, "ENDBLK");
@@ -1200,21 +1602,71 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
             w.entity(e, &br, true);
         }
     }
+    if let Some(p) = plan.as_ref() {
+        let ms_br = ms_idx.and_then(|i| list.get(i)).map(|(b, _)| rec_of(&name_of(b)).br).unwrap_or_default();
+        let active_br = list.get(first_space).map(|(b, _)| rec_of(&name_of(b)).br).unwrap_or_default();
+        for q in &p.ents {
+            if matches!(q.where_, Where::Model) {
+                emit_kept(
+                    &mut w,
+                    &KeepRec { t: q.t.clone(), g: q.g.clone() },
+                    plan.as_ref(),
+                    &maps,
+                    Some(&ms_br),
+                    Some(false),
+                    &layer_keys,
+                    &lt_set,
+                );
+            }
+        }
+        for q in &p.ents {
+            if let Where::Layout(name) = &q.where_
+                && layout_space(name.as_deref()) == first_space
+            {
+                emit_kept(
+                    &mut w,
+                    &KeepRec { t: q.t.clone(), g: q.g.clone() },
+                    plan.as_ref(),
+                    &maps,
+                    Some(&active_br),
+                    Some(true),
+                    &layer_keys,
+                    &lt_set,
+                );
+            }
+        }
+    }
     w.w(0, "ENDSEC");
 
     // OBJECTS: the named-object dictionary, groups, layouts, the Standard multiline style
     w.w(0, "SECTION");
     w.w(2, "OBJECTS");
     let (nod, groups, layouts_d, mls_d, mls) = (hk("nod"), hk("groups"), hk("layoutsD"), hk("mlsD"), hk("mls"));
-    w.dict(
-        &nod,
-        "0",
-        &[("ACAD_GROUP".into(), groups.clone()), ("ACAD_LAYOUT".into(), layouts_d.clone()), ("ACAD_MLINESTYLE".into(), mls_d.clone())],
-    );
+    if let Some(p) = plan.as_ref() {
+        // ORS3.4: the file's other objects (dictionaries, records, styles, extension dictionaries)
+        for q in &p.objs {
+            emit_kept(&mut w, q, plan.as_ref(), &maps, None, None, &layer_keys, &lt_set);
+        }
+    }
+    let mut root_items: Vec<(String, String)> =
+        vec![("ACAD_GROUP".into(), groups.clone()), ("ACAD_LAYOUT".into(), layouts_d.clone()), ("ACAD_MLINESTYLE".into(), mls_d.clone())];
+    if let Some(p) = plan.as_ref() {
+        // ORS3.4: + the file's own entries (kept dictionaries)
+        for (k, target, _) in &p.root_entries {
+            root_items.push((w.encs(k), target.clone()));
+        }
+    }
+    w.dict(&nod, "0", &root_items);
     w.dict(&groups, &nod, &[]);
-    let litems: Vec<(String, String)> = layouts.iter().map(|l| (enc_s(&l.name), l.h.clone())).collect();
+    let litems: Vec<(String, String)> = layouts.iter().map(|l| (w.encs(&l.name), l.h.clone())).collect();
     w.dict(&layouts_d, &nod, &litems);
-    w.dict(&mls_d, &nod, &[("Standard".into(), mls.clone())]);
+    let mut mls_items: Vec<(String, String)> = vec![("Standard".into(), mls.clone())];
+    if let Some(p) = plan.as_ref() {
+        for (k, target, _) in &p.mls_entries {
+            mls_items.push((w.encs(k), target.clone()));
+        }
+    }
+    w.dict(&mls_d, &nod, &mls_items);
     let clips = std::mem::take(&mut w.clips);
     for c in &clips {
         w.dict(&c.xd, &c.own, &[("ACAD_FILTER".into(), c.d2.clone())]);
@@ -1275,7 +1727,8 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         w.w(100, "AcDbPlotSettings");
         w.w(1, "");
         w.w(2, "none_device");
-        w.w(4, enc(Some(&jsv::orv(gp("name"), V::from("")))));
+        let pn = w.encv(Some(&jsv::orv(gp("name"), V::from(""))));
+        w.w(4, pn);
         w.w(6, "");
         for c in [40, 41, 42, 43] {
             w.w(c, "0.0");
@@ -1298,7 +1751,8 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         w.w(148, "0.0");
         w.w(149, "0.0");
         w.w(100, "AcDbLayout");
-        w.w(1, enc_s(&l.name));
+        let lname = w.encs(&l.name);
+        w.w(1, lname);
         w.w(70, "1");
         w.wn(71, l.tab);
         w.wfo(10, jsv::get(jsv::get(Some(&lim), "min"), "x"));
@@ -1333,8 +1787,31 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
         w.w(330, rec_of(&sn).br);
     }
     w.w(0, "ENDSEC");
+    if let Some(p) = plan.as_ref() {
+        // ORS3.4: a section of the opened file's own, as it was
+        for x in &p.sections {
+            w.w(0, "SECTION");
+            let nm = w.encs(&x.name);
+            w.w(2, nm);
+            for (code, val) in &x.g {
+                let t = match val {
+                    V::Str(s) => {
+                        if crate::dxf_binary::group_type(i32::try_from(*code).unwrap_or(0)) == GroupType::Str {
+                            w.encv(Some(&V::from(s.as_str())))
+                        } else {
+                            s.clone()
+                        }
+                    }
+                    V::Num(n) => js::num_to_string(*n),
+                    other => sv(Some(other)),
+                };
+                w.w(*code, t);
+            }
+            w.w(0, "ENDSEC");
+        }
+    }
     w.w(0, "EOF");
-    let seed = hex(w.seed);
+    let seed = hex(w.seed.max(w.top_kept.saturating_add(1)));
     if w.out.get(handseed_at..handseed_at.saturating_add(4)) == Some("FFFF") {
         w.out.replace_range(handseed_at..handseed_at.saturating_add(4), &seed);
     }
@@ -1377,6 +1854,16 @@ pub fn write_dxf2000_with(doc: &Doc, cat: &Catalog) -> Result<(String, serde_jso
     if has("skipped") || has("other") {
         let n = jsv::or(counts_out.get("skipped"), 0.0) + jsv::or(counts_out.get("other"), 0.0);
         notes.push(cat.t("dwg.save.other", &i18n::n(n)));
+    }
+    if let Some(p) = plan.as_ref() {
+        let kept_n = p.counts.ents.saturating_add(p.counts.objs);
+        if kept_n > 0 {
+            notes.push(cat.t("dxf.save.kept", &i18n::n(jsv::us2f(kept_n))));
+        }
+        let left = p.counts.newer.saturating_add(p.counts.dropped);
+        if left > 0 {
+            notes.push(cat.t("dxf.save.keptleft", &i18n::n(jsv::us2f(left))));
+        }
     }
     let text = std::mem::take(&mut w.out);
     let mut rep = Obj::new();

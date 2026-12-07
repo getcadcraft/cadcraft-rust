@@ -1,0 +1,33 @@
+[package]
+name = "cc-platform"
+description = "The thin OS layer for CadCraft: files, directories, time, environment, and standard streams. One API, two backends - `std` on the host, SerenityOS libc on SerenityOS - so the same code is exercised by the host test suite and by the port."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 0
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
+# The port needs FFI, so this crate cannot inherit the workspace's `forbid(unsafe_code)`.
+# `deny` here + `#[allow(unsafe_code)]` on the single SerenityOS backend module keeps `unsafe`
+# to that one file; the host backend and the public API are unsafe-free.
+unsafe_code = "deny"
+missing_debug_implementations = "allow"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+[dependencies]
+serenity-sys = { path = "../../ports/serenity/serenity-sys" }
+# the once-initialised cell behind `cc_platform::once::Once`
+
+[dev-dependencies]

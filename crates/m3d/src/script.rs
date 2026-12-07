@@ -8,7 +8,7 @@
 //! amendLast, begin / preview / commit / abort, reload) and queries run as they are.
 
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use serde_json::Value;
 
 use crate::def::*;
@@ -353,11 +353,11 @@ pub fn exec(m: &mut Model, regs: &mut Regs, step: &Value, index: f64, wrap: bool
         let s = step.clone();
         let label = op.clone();
         // the clipboard registers are read inside
-        let clips = std::mem::take(&mut regs.clips);
+        let clips = core::mem::take(&mut regs.clips);
         let r = m.change(&label, |mm| {
             let mut inner = Regs { clips, steps: Vec::new(), vis: Vec::new(), quiet: regs.quiet };
             let r = run_op(mm, &mut inner, &s, index);
-            regs.clips = std::mem::take(&mut inner.clips);
+            regs.clips = core::mem::take(&mut inner.clips);
             r
         });
         return r;
@@ -761,7 +761,7 @@ fn run_op(m: &mut Model, regs: &mut Regs, step: &Value, index: f64) -> Res<Optio
             let k = arg(a, 0).and_then(|v| json::num(v.get("$step")));
             let s = k.and_then(|k| regs.steps.iter().find(|(x, _)| *x == k).and_then(|(_, s)| *s));
             let inner = arg(a, 1).cloned().unwrap_or(Value::Null);
-            let mut sub = Regs { clips: std::mem::take(&mut regs.clips), ..Regs::default() };
+            let mut sub = Regs { clips: core::mem::take(&mut regs.clips), ..Regs::default() };
             let r = m.amend_last(s, |mm| run_op(mm, &mut sub, &inner, index).map(|_| ()));
             regs.clips = sub.clips;
             some(r_bool(r?))
@@ -774,7 +774,7 @@ fn run_op(m: &mut Model, regs: &mut Regs, step: &Value, index: f64) -> Res<Optio
             let inner = arg(a, 0).cloned().unwrap_or(Value::Null);
             let scope: Option<Vec<String>> =
                 arg(a, 1).and_then(Value::as_array).map(|s| s.iter().map(|x| json::str(Some(x)).unwrap_or("").to_string()).collect());
-            let mut sub = Regs { clips: std::mem::take(&mut regs.clips), ..Regs::default() };
+            let mut sub = Regs { clips: core::mem::take(&mut regs.clips), ..Regs::default() };
             let r = m.preview(scope.as_deref(), |mm| run_op(mm, &mut sub, &inner, index));
             regs.clips = sub.clips;
             match r? {

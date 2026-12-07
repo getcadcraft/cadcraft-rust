@@ -7,6 +7,7 @@
 //! A broken `json …` value is refused with V8's `JSON.parse` reason (v8json.rs). Spec gap: JSON that V8 reads but
 //! serde_json does not (lone surrogate escapes, numbers past f64) is refused with serde_json's reason.
 
+#[allow(unused_imports)]
 use crate::expr;
 use crate::i18n::{F, t};
 use crate::js;

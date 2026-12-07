@@ -1,6 +1,7 @@
 //! stdparts.js — parametric part templates for mechanical standard parts: fully constrained sketches whose dimensions
 //! are driven by parameters, one configuration per size of the table (shapes_parts.rs), the chosen size active.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::jv;
 use crate::params_part;
@@ -102,7 +103,7 @@ fn hexagon(sk: &mut Value, sz: f64) -> Result<Value, String> {
     s::add_constraint(sk, "coincident", &[c, ORIGIN.to_string()], None, None)?;
     let l1 = lines.get(1).cloned().unwrap_or_default();
     let l4 = lines.get(4).cloned().unwrap_or_default();
-    s::add_constraint(sk, "horizontal", std::slice::from_ref(&l1), None, None)?;
+    s::add_constraint(sk, "horizontal", core::slice::from_ref(&l1), None, None)?;
     s::add_constraint(sk, "distance", &[l1, l4], Some(&jv::num(sz)), None)
 }
 fn round_c(sk: &mut Value, d: f64) -> Result<Value, String> {
@@ -196,7 +197,7 @@ pub fn make_template(id: &str, size: Option<&str>) -> Result<Value, String> {
             s::add_constraint(&mut sk, "horizontal", &[ca.clone(), cb.clone()], None, None)?;
             let ax = s::add_line(&mut sk, &At::Id(ORIGIN.to_string()), &At::Xy([0.0, 1.0]), true)?;
             let axid = js::str_of(ax.get("id"));
-            s::add_constraint(&mut sk, "vertical", std::slice::from_ref(&axid), None, None)?;
+            s::add_constraint(&mut sk, "vertical", core::slice::from_ref(&axid), None, None)?;
             s::add_constraint(&mut sk, "fix", &[js::str_of(ax.get("p2"))], None, None)?;
             s::add_constraint(&mut sk, "symmetric", &[ca.clone(), cb.clone(), axid], None, None)?;
             let clen = s::add_constraint(&mut sk, "distance", &[ca, cb], Some(&jv::num(l - b)), None)?;

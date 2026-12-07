@@ -22,6 +22,7 @@
 //! entity's data is kept as it is (`{ value, raw: { ver, n, data } }`, value = the class id / count, or 1 for the loft's
 //! path flag).
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res};
 use crate::objects::{Ctx, Decoder, Record};
 use crate::read::Build;
@@ -240,6 +241,7 @@ pub fn surface_fields(rec: &Record, f: &mut Obj, b: &Build) -> Res<()> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

@@ -19,7 +19,7 @@
 //! JS objects are shared by reference: a loop keeps the edge-use objects it read even after the store map forgets
 //! them. Here every object value lives in an arena (`vals`) and the store map holds arena ids, so "release"
 //! (forgetting a finished definition's geometry in the store map) and back-references behave exactly as in the JS.
-
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::messages::msg;
@@ -1182,7 +1182,7 @@ impl<'a> Archive<'a> {
             a.copy_from_slice(self.b.get(self.r.pos..self.r.pos.saturating_add(8)).unwrap_or(&[0; 8]));
             f64::from_le_bytes(a)
         };
-        if first.abs().partial_cmp(&1.0001).is_none_or(|o| o == std::cmp::Ordering::Greater) {
+        if first.abs().partial_cmp(&1.0001).is_none_or(|o| o == core::cmp::Ordering::Greater) {
             self.obj(None)?; // optional object pointer before the plane
         }
         self.r.skip(32)?;
@@ -1395,7 +1395,7 @@ impl<'a> Archive<'a> {
     /// Build each definition as soon as its record completes, then release its entity objects.
     fn on_definition(&mut self, slot: u32, id: ValId) -> LRes<()> {
         let (name, guid, ents) = match self.vals.get_mut(id as usize) {
-            Some(Val::Def(d)) => (d.name.clone(), d.guid.clone(), std::mem::take(&mut d.ents)),
+            Some(Val::Def(d)) => (d.name.clone(), d.guid.clone(), core::mem::take(&mut d.ents)),
             _ => return Ok(()),
         };
         let mut g = self.build_entities(&ents)?;
@@ -2224,7 +2224,7 @@ fn read(b: &[u8], header: &Header, limits: &Limits) -> LRes<Body> {
     def_slots.sort_unstable();
     let def_index: FxMap<u32, usize> = def_slots.iter().enumerate().map(|(i, &s)| (s, i.saturating_add(1))).collect();
     let mut kind_of: FxMap<Option<u32>, &'static str> = FxMap::default();
-    for g in std::iter::once(&root_built).chain(ar.built.iter().map(|(_, g)| g)) {
+    for g in core::iter::once(&root_built).chain(ar.built.iter().map(|(_, g)| g)) {
         for &it in &g.insts {
             let Some(Val::Inst(iv)) = ar.val(it) else { continue };
             let k = match iv.cls {
@@ -2358,6 +2358,7 @@ fn read(b: &[u8], header: &Header, limits: &Limits) -> LRes<Body> {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     #[test]

@@ -1,6 +1,7 @@
 //! font.js — Helvetica metrics for PartCraft's drawing PDFs (widths in 1/1000 em; the PDF uses the reader's built-in
 //! Helvetica, WinAnsi): `charAdvance`, `advance`, the Windows-1252 table and the substitutions.
 
+#[allow(unused_imports)]
 use unicode_normalization::UnicodeNormalization;
 
 const HELV: [u16; 95] = [
@@ -99,7 +100,7 @@ pub fn char_advance(ch: char) -> f64 {
     if let Some(w) = w {
         return w;
     }
-    if let Some(b) = std::iter::once(ch).nfd().next()
+    if let Some(b) = core::iter::once(ch).nfd().next()
         && let Some(w) = helv(u32::from(b))
     {
         return w;

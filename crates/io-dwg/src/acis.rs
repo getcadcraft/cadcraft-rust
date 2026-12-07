@@ -4,6 +4,7 @@
 //! length, read up to its end mark) and ch. 24 (SAB streams in the data storage section). The inside of SAT/SAB is not
 //! interpreted. Facts found by experiment are marked "Spec gap:".
 
+#[allow(unused_imports)]
 use crate::value::V;
 
 /// Bytes → a string of the same char codes (JS `String.fromCharCode` per byte).
@@ -113,6 +114,7 @@ pub fn acis_value(b: &[u8]) -> crate::value::Obj {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

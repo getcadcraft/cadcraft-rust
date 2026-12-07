@@ -7,6 +7,7 @@
 //! That includes the JS's behaviour when an edit throws after changing a definition in place: the change is not
 //! undone (the kept JSON still says the definition is as it was). Model::change → restore → (kept object).
 
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use serde_json::Value;
@@ -265,17 +266,22 @@ pub type Vis = SceneVis;
 /// A walk callback: cb(def, world matrix, path of instance ids, placement colour) → false: do not go inside.
 pub type WalkFn<'a> = dyn FnMut(&Def, &M4, &[f64], Option<&str>) -> bool + 'a;
 
+// Per-thread, as on the host: the id only needs to be unique, and one thread makes this a global there.
 thread_local! {
-    static UID_N: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static UID_N: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+}
+
+fn next_uid_number() -> u64 {
+    UID_N.with(|c| {
+        let n = c.get();
+        c.set(n.wrapping_add(1));
+        n
+    })
 }
 /// `newUid()`. Spec gap: the JS mixes the clock and Math.random into it; a session id needs only be unique, so this
 /// counts (the parity harness sets the id it wants).
 pub fn new_uid() -> String {
-    let n = UID_N.with(|c| {
-        let n = c.get();
-        c.set(n.wrapping_add(1));
-        n
-    });
+    let n = next_uid_number();
     format!("m-{}", js::radix36(n))
 }
 
@@ -327,8 +333,8 @@ impl Clone for ReadBack {
         ReadBack(None)
     }
 }
-impl std::fmt::Debug for ReadBack {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for ReadBack {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "ReadBack({})", self.0.is_some())
     }
 }
@@ -341,8 +347,8 @@ impl Clone for Trash {
         Trash(Vec::new())
     }
 }
-impl std::fmt::Debug for Trash {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Trash {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "Trash({})", self.0.len())
     }
 }

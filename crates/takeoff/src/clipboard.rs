@@ -1,6 +1,6 @@
 //! `clipboard.js` — copy, cut, paste and duplicate for marks and items. A clip read back (`readClip`) is untrusted:
 //! it is wrapped in a one-sheet project and run through `readProject`, so it gets exactly the same checks.
-
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
@@ -200,7 +200,7 @@ pub fn read_clip_owned(mut json: Value) -> Result<ReadClip, String> {
         .enumerate()
         .map(|(i, m)| {
             let is = jv::is_objlike(Some(m));
-            let mut cell = std::mem::take(m);
+            let mut cell = core::mem::take(m);
             if !is {
                 return Value::Null;
             }

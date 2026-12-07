@@ -1,6 +1,7 @@
 //! Measuring tools: Tape measure (guide lines and points), Protractor (a guide line at an angle) and Dimension
 //! (linear, radius / diameter, angle; typing a length right after resizes the model through it).
 
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_m3d::Error;
@@ -232,7 +233,7 @@ impl ProtractorTool {
         let v = cross(n, u);
         let pts: Vec<P3> = (0..=36)
             .map(|i| {
-                let tt = (f64::from(i) / 36.0) * std::f64::consts::PI * 2.0;
+                let tt = (f64::from(i) / 36.0) * core::f64::consts::PI * 2.0;
                 add(c, add(mul(u, rr * fd_cos(tt)), mul(v, rr * fd_sin(tt))))
             })
             .collect();
@@ -251,7 +252,7 @@ impl ProtractorTool {
         let d = self.dir_at(t, a);
         let c = self.c.unwrap_or([f64::NAN; 3]);
         t.host.model.change(&t0("m3d.tool.guide_line"), |mm| Ok(mm.add_guide_line(c, d)))?;
-        t.host.print(tr("m3d.tool.guide_at_angle", &[("a", &nstr(round((a * 180.0) / std::f64::consts::PI * 100.0) / 100.0))]));
+        t.host.print(tr("m3d.tool.guide_at_angle", &[("a", &nstr(round((a * 180.0) / core::f64::consts::PI * 100.0) / 100.0))]));
         self.reset_();
         t.host.overlay(None);
         t.host.changed();
@@ -303,7 +304,7 @@ impl ToolImpl for ProtractorTool {
         if !deg.is_finite() {
             return Ok(Ret::False);
         }
-        let a = ((if self.a < 0.0 { -1.0 } else { 1.0 }) * deg.abs() * std::f64::consts::PI) / 180.0;
+        let a = ((if self.a < 0.0 { -1.0 } else { 1.0 }) * deg.abs() * core::f64::consts::PI) / 180.0;
         self.make(t, a)?;
         Ok(Ret::True)
     }
@@ -344,7 +345,7 @@ impl ClickTool for ProtractorTool {
         if len(w) <= EPS {
             return Ok(());
         }
-        let pi = std::f64::consts::PI;
+        let pi = core::f64::consts::PI;
         let mut a = libm::atan2(dot(cross(u, norm(w)), n), dot(u, norm(w)));
         let step = pi / 12.0;
         if (a - round(a / step) * step).abs() < 0.035 {
@@ -541,7 +542,7 @@ impl DimTool {
         let g = |i: usize| ends.get(i).copied().unwrap_or([f64::NAN; 3]);
         let vp = t.host.cam.view_proj();
         let l = angle_layout(g(0), g(1), g(2), off, &t.host.cam, &vp);
-        t.host.print(tr("m3d.tool.dim_made_angle", &[("deg", &format_deg((l.l * 180.0) / std::f64::consts::PI))]));
+        t.host.print(tr("m3d.tool.dim_made_angle", &[("deg", &format_deg((l.l * 180.0) / core::f64::consts::PI))]));
         self.done(t, id);
         Ok(())
     }

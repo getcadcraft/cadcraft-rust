@@ -1,6 +1,7 @@
 //! The native `.modelcraft` file: `Model.toJSON()` + the imported textures still in use (`imagesJSON`), as the app
 //! saves it (without the camera and view style, which belong to the app's window, not the model).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::json::Out;
 use serde_json::Value;

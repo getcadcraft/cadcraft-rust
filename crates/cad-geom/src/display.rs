@@ -6,6 +6,7 @@
 //! anchored on its baseline as view.js `drawTexts` places them. Construction lines are left out (view.js clips them to
 //! the screen every frame; the canvas draws them as overlays).
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 /// Maps keyed by (space, entity id): ids the document mints itself, hashed with one multiply (cc_cad::omap::IdHasher).
@@ -130,7 +131,7 @@ impl WalkOut for Collect {
         let mut start = 0usize;
         let mut cur: Vec<f64> = Vec::new();
         let (mut lx, mut ly) = (f64::INFINITY, f64::INFINITY);
-        let mut pts = std::mem::take(&mut self.scratch);
+        let mut pts = core::mem::take(&mut self.scratch);
         for q in &prims {
             pts.clear();
             match q.k {
@@ -152,7 +153,7 @@ impl WalkOut for Collect {
                     all.extend_from_slice(&pts);
                 } else {
                     if run.len() >= 4 {
-                        runs.push(std::mem::take(run));
+                        runs.push(core::mem::take(run));
                     }
                     cur.clear();
                     cur.extend_from_slice(&pts);
@@ -255,7 +256,7 @@ impl WalkOut for Collect {
 }
 
 /// Any entities of a document (previews, a selection) walked into batches, in world coordinates.
-pub fn walk_batches<E: std::borrow::Borrow<Entity>>(doc: &Doc, ents: &[E]) -> Vec<Batch> {
+pub fn walk_batches<E: core::borrow::Borrow<Entity>>(doc: &Doc, ents: &[E]) -> Vec<Batch> {
     let mut out = Collect::new("");
     walk(doc, ents, &mut out, &display_opts());
     out.batches
@@ -292,9 +293,17 @@ fn paper_bounds(p: &cc_cad::Obj) -> Option<Bounds> {
     (w > 0.0 && h > 0.0).then_some(Bounds { min_x: x0, min_y: y0, max_x: x0 + w, max_y: y0 + h })
 }
 
-/// The whole document for the viewer: the model, then each sheet in tab order.
+/// Which space takes the model's slot on screen: the loose space the block editor (`BEDIT`) opened, or the model.
+/// The two paths that build a viewer drawing (this module's [`doc_drawing`] and [`DisplayCache`]) both go through
+/// here, because a version that disagreed would draw the model while the engine writes into the block.
+pub fn first_space(doc: &Doc) -> SpaceId {
+    let loose = doc.space != cc_cad::MODEL && !doc.layouts.iter().any(|l| l.space == doc.space);
+    if loose { doc.space } else { cc_cad::MODEL }
+}
+
+/// The whole document for the viewer: the space in the model's slot, then each sheet in tab order.
 pub fn doc_drawing(doc: &Doc) -> Drawing {
-    let mut spaces = vec![space_of(doc, cc_cad::MODEL, "model".into(), "Model".into(), SpaceKind::Model, None)];
+    let mut spaces = vec![space_of(doc, first_space(doc), "model".into(), "Model".into(), SpaceKind::Model, None)];
     for (i, l) in doc.layouts.iter().enumerate() {
         spaces.push(space_of(doc, l.space, format!("layout:{i}"), l.name.clone(), SpaceKind::Paper, paper_bounds(&l.paper)));
     }
@@ -319,7 +328,7 @@ struct PieceCollect {
 
 impl PieceCollect {
     fn flush(&mut self) {
-        let c = std::mem::replace(&mut self.cur, Collect::joined(&self.layer));
+        let c = core::mem::replace(&mut self.cur, Collect::joined(&self.layer));
         self.pieces.push(Piece { batches: c.batches, bounds: c.bounds, viewports: c.viewports, images: c.images });
     }
 }
@@ -350,7 +359,7 @@ impl WalkOut for PieceCollect {
     }
 }
 
-fn same_map<K: PartialEq + Eq + std::hash::Hash + Clone, V: PartialEq>(a: &OMap<K, V>, b: &OMap<K, V>) -> bool {
+fn same_map<K: PartialEq + Eq + core::hash::Hash + Clone, V: PartialEq>(a: &OMap<K, V>, b: &OMap<K, V>) -> bool {
     a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
 }
 
@@ -360,13 +369,14 @@ fn same_blocks(a: &OMap<String, cc_cad::Block>, b: &OMap<String, cc_cad::Block>)
     a.len() == b.len()
         && a.iter().zip(b.iter()).all(|((ka, x), (kb, y))| {
             // every field named, so a new one cannot be missed
-            let cc_cad::Block { name, base, entities, attdefs, xref, dyn_ } = x;
+            let cc_cad::Block { name, base, entities, attdefs, xref, dyn_, bp } = x;
             ka == kb
                 && *name == y.name
                 && *base == y.base
                 && (cc_cad::Ents::ptr_eq(entities, &y.entities) || *entities == y.entities)
                 && *attdefs == y.attdefs
                 && *xref == y.xref
+                && *bp == y.bp
                 && *dyn_ == y.dyn_
         })
 }
@@ -420,8 +430,8 @@ pub struct DisplayCache {
     pub reused: usize,
 }
 
-impl std::fmt::Debug for DisplayCache {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for DisplayCache {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("DisplayCache")
             .field("entities", &self.ents.len())
             .field("walked", &self.walked)
@@ -445,8 +455,7 @@ impl DisplayCache {
         self.reused = 0;
         let mut seen: IdMap<()> = IdMap::with_capacity_and_hasher(self.ents.len(), Default::default());
         // the block editor (BEDIT) opens a space of its own: it shows in the model's place while it is open
-        let loose = doc.space != cc_cad::MODEL && !doc.layouts.iter().any(|l| l.space == doc.space);
-        let first = if loose { doc.space } else { cc_cad::MODEL };
+        let first = first_space(doc);
         let mut spaces = vec![self.space(doc, first, "model".into(), "Model".into(), SpaceKind::Model, None, &mut seen)];
         for (i, l) in doc.layouts.iter().enumerate() {
             spaces.push(self.space(
@@ -552,7 +561,7 @@ impl DisplayCache {
         let mut spans: Vec<&mut [Option<Piece>]> = Vec::with_capacity(groups.len());
         let mut rest = owned.as_mut_slice();
         for (_, es) in &groups {
-            let tmp = std::mem::take(&mut rest);
+            let tmp = core::mem::take(&mut rest);
             let k = es.len().min(tmp.len());
             let (g, r) = tmp.split_at_mut(k);
             spans.push(g);
@@ -588,6 +597,7 @@ impl DisplayCache {
 const PAR_MIN: usize = 1024;
 
 /// Walking is spread over threads from this many entities (one can take milliseconds: an insert of a big block).
+#[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
 const WALK_PAR_MIN: usize = 64;
 
 /// What one layer group's entities add to their space.
@@ -600,8 +610,9 @@ struct Collected {
 }
 
 /// `f` over `items` (each taken mutably), in order: on Rayon's threads when there are several on the desktop.
+#[cfg_attr(any(target_arch = "wasm32", target_os = "serenity"), allow(unused_variables))]
 fn par_map_mut<T: Send, R: Send>(items: &mut [T], parallel: bool, f: impl Fn(&mut T) -> R + Sync + Send) -> Vec<R> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     if parallel && items.len() > 1 {
         use rayon::prelude::*;
         return items.par_iter_mut().map(f).collect();
@@ -611,7 +622,7 @@ fn par_map_mut<T: Send, R: Send>(items: &mut [T], parallel: bool, f: impl Fn(&mu
 
 /// `f` over `items` (taken by value), in order: on Rayon's threads for a long list on the desktop.
 fn par_map_owned<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync + Send) -> Vec<R> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     if items.len() >= PAR_MIN {
         use rayon::prelude::*;
         return items.into_par_iter().with_min_len(64).map(f).collect();
@@ -621,7 +632,7 @@ fn par_map_owned<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync + Se
 
 /// `f` over `items`, in order: on Rayon's threads for a long list on the desktop, else on the calling thread.
 fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync + Send) -> Vec<R> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     if items.len() >= PAR_MIN {
         use rayon::prelude::*;
         return items.par_iter().with_min_len(64).map(f).collect();
@@ -643,7 +654,7 @@ fn walk_pieces(doc: &Doc, work: &[(&str, Vec<&Entity>)], opts: &WalkOpts) -> Vec
         pc.pieces.into_iter().zip(chunk).map(|(p, e)| ((*e).clone(), p.clone(), p)).collect()
     };
     let total: usize = work.iter().map(|(_, v)| v.len()).sum();
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     if total >= WALK_PAR_MIN {
         use rayon::prelude::*;
         // runs of 32 entities (an insert of a big block can take milliseconds alone)
@@ -743,6 +754,50 @@ mod tests {
         assert_eq!(texts.len(), 2);
         assert!(texts[1].y < texts[0].y, "the second line under the first");
         assert!(m.bounds.min_x <= 0.0 && m.bounds.max_x >= 10.0 && m.bounds.max_y > 20.0);
+    }
+
+    /// The block editor (`BEDIT`) opens a loose space and makes it current. It takes the model's slot on screen: the
+    /// canvas has to draw the block's objects there, or the user edits blind. Both builders must agree, which is what
+    /// the cache test at the end of this module checks with `doc_drawing`; this one pins the rule itself.
+    #[test]
+    fn the_block_editors_space_takes_the_models_slot() {
+        let mut d = Doc::new();
+        d.load(&json!({ "entities": [
+            { "type": "line", "x1": 0, "y1": 0, "x2": 10, "y2": 0 },
+            { "type": "line", "x1": 0, "y1": 5, "x2": 10, "y2": 5 }
+        ]}));
+        assert_eq!(first_space(&d), cc_cad::MODEL, "the model is on screen on a fresh document");
+        assert_eq!(doc_drawing(&d).spaces[0].batches.iter().map(|b| b.lines.len()).sum::<usize>(), 2);
+
+        // the block editor's shape: six objects in a loose space, made current
+        let loose = d.loose_space(
+            (0..6)
+                .map(|i| {
+                    let y = i as f64;
+                    let mut e =
+                        cc_cad::entity::Entity::new(cc_cad::entity::Geo::Line(cc_cad::entity::Line { x1: 0.0, y1: y, x2: 5.0, y2: y }));
+                    e.id = Some(100 + i);
+                    e
+                })
+                .collect(),
+        );
+        d.set_space_id(loose);
+        assert_eq!(first_space(&d), loose);
+        let dr = doc_drawing(&d);
+        assert_eq!(
+            dr.spaces.len(),
+            1,
+            "the editor replaces the model, it does not add a tab: {:?}",
+            dr.spaces.iter().map(|s| &s.key).collect::<Vec<_>>()
+        );
+        assert_eq!(dr.spaces[0].key, "model");
+        assert_eq!(dr.spaces[0].kind, SpaceKind::Model);
+        let lines: usize = dr.spaces[0].batches.iter().map(|b| b.lines.len()).sum();
+        assert_eq!(lines, 6, "the loose space's own objects are what the canvas draws");
+        // and closing the editor puts the drawing back
+        d.set_space_id(cc_cad::MODEL);
+        assert_eq!(first_space(&d), cc_cad::MODEL);
+        assert_eq!(doc_drawing(&d).spaces[0].batches.iter().map(|b| b.lines.len()).sum::<usize>(), 2);
     }
 
     /// M4.52: the window dashes as 0.5's canvas (20,000 pieces per run, not 400 per object), each stroke's dashes in

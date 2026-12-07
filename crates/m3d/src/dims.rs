@@ -2,6 +2,7 @@
 //! were placed on (giving one a new length stretches the geometry: setDimLength), radius / diameter dimensions on
 //! round curves (0.4 M5) and angle dimensions.
 
+#[allow(unused_imports)]
 use crate::def::find_vert;
 use crate::error::{Error, Res, msg};
 use crate::model::{Dim, End, Model, RadC, Radial};

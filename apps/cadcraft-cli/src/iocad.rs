@@ -323,6 +323,7 @@ pub fn plot(rest: &[&str]) -> ExitCode {
         portrait: o.get("portrait").and_then(Value::as_bool).unwrap_or(false),
         scale: o.get("scale").and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_f64().map(|n| n.to_string()))),
         mono: o.get("mono").and_then(Value::as_bool) != Some(false),
+        style: o.get("style").and_then(Value::as_str).map(str::to_string),
         pen: o.get("pen").and_then(Value::as_f64).unwrap_or(0.25),
         date_ms: arg("--date-ms").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0),
         deflate: !rest.contains(&"--no-deflate"),

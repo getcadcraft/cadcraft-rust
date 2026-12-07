@@ -1,6 +1,7 @@
 //! form.js — the parts a part file needs: the default form cage (`box`) and the untrusted reader (`readForm` with its
 //! topology check). Subdivision, patches and editing are exact-kernel / Form-workspace work, not ported yet.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::jv;
 use crate::sketch::proto_key;

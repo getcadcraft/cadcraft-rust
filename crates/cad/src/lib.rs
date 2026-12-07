@@ -29,15 +29,22 @@
 )]
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 
+#[allow(unused_imports)]
+pub mod blockparams;
 pub mod color;
 pub mod constraint;
+pub mod dimassoc;
 pub mod doc;
 pub mod entity;
+pub mod expr;
 pub mod i18n;
 pub mod js;
+pub mod layerfilters;
+pub mod layerstates;
 pub mod omap;
 pub mod pictures;
 pub mod script;
+pub mod xdata;
 
 pub use color::{aci_hex, nearest_aci, type_name};
 pub use doc::{Block, Doc, DocError, DocEvent, Layer, Layout, MODEL, SpaceId, View};

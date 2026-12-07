@@ -72,7 +72,7 @@ impl WalkOut for Ext {
 pub fn extents_of(doc: &Doc) -> Option<Bounds> {
     let ents: Vec<Entity> = doc.model().cloned().collect();
     let mut out = Ext { b: empty_bounds() };
-    walk(doc, &ents, &mut out, &WalkOpts { m: None, plot: true, frozen: None, max_dashes: None });
+    walk(doc, &ents, &mut out, &WalkOpts { m: None, plot: true, frozen: None, max_dashes: None, object_style: None });
     valid_bounds(&out.b).then_some(out.b)
 }
 
@@ -1165,6 +1165,7 @@ pub fn plot_opts(a: &Value, date_ms: f64) -> cc_io_cad::plot::PlotOpts {
         portrait: a.get("portrait").and_then(Value::as_bool).unwrap_or(false),
         scale: a.get("scale").and_then(Value::as_str).map(str::to_string),
         mono: a.get("mono").and_then(Value::as_bool) != Some(false),
+        style: a.get("style").and_then(Value::as_str).map(str::to_string),
         pen: a.get("pen").and_then(Value::as_f64).filter(|p| *p != 0.0 && !p.is_nan()).unwrap_or(0.25),
         date_ms,
         deflate: true,

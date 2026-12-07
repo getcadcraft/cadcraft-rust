@@ -8,8 +8,9 @@
 //!   clean_dxf_text(s) → TEXT/ATTRIB value with %%d %%p %%c %%% decoded and %%u %%o dropped
 //!   clean_mtext(s) → MTEXT value as plain lines (format codes removed, \P → newline, stacked fractions as a/b)
 
+#[allow(unused_imports)]
+use cc_platform::once::Once;
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 use crate::jsx::{cos, sin, tan};
 
@@ -24,7 +25,7 @@ fn e(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, a1: f64) -> Vec<P2> {
     let mut out = Vec::new();
     let mut i = 0.0;
     while i <= n {
-        let a = ((a0 + ((a1 - a0) * i) / n) * std::f64::consts::PI) / 180.0;
+        let a = ((a0 + ((a1 - a0) * i) / n) * core::f64::consts::PI) / 180.0;
         out.push([cx + rx * cos(a), cy + ry * sin(a)]);
         i += 1.0;
     }
@@ -47,7 +48,7 @@ fn scale_y(lines: Vec<Vec<P2>>, s: f64, dy: f64) -> Vec<Vec<P2>> {
 }
 
 fn glyphs() -> &'static HashMap<char, Glyph> {
-    static G: OnceLock<HashMap<char, Glyph>> = OnceLock::new();
+    static G: Once<HashMap<char, Glyph>> = Once::new();
     G.get_or_init(build)
 }
 
@@ -265,7 +266,7 @@ fn build() -> HashMap<char, Glyph> {
 
 /// The box drawn for a character the font has no glyph for.
 fn box_glyph() -> &'static Glyph {
-    static B: OnceLock<Glyph> = OnceLock::new();
+    static B: Once<Glyph> = Once::new();
     B.get_or_init(|| (4.0, vec![vec![[0.0, 0.0], [4.0, 0.0], [4.0, 7.0], [0.0, 7.0], [0.0, 0.0]]]))
 }
 
@@ -458,6 +459,7 @@ pub fn clean_mtext(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

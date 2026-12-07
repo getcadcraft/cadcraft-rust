@@ -2,6 +2,7 @@
 //! prefix/suffix, zero suppression, alternate units, angle formats, tolerances), arrowheads, colours, line weights,
 //! hidden halves, text fill and the basic-dimension box.
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::entity::{Color, Entity, Geo, Hatch, Obj, Text};
 use cc_cad::js;
@@ -14,7 +15,7 @@ use crate::units::{format_length, lunit_code_of};
 /// DIM_EXTRA (all optional; absent = these).
 pub fn dim_extra() -> Obj {
     const EXTRA: &str = r#"{"blk1":"","blk2":"","tsz":0,"clrd":0,"clre":0,"lwd":-2,"lwe":-2,"sd1":false,"sd2":false,"se1":false,"se2":false,
-        "txsty":"Standard","clrt":0,"tfill":0,"tfillclr":0,"just":0,"tih":false,"atfit":3,"tmove":0,"tix":false,"tofl":false,
+        "txsty":"Standard","clrt":0,"tfill":0,"tfillclr":0,"just":0,"tih":false,"atxt":0,"atfit":3,"tmove":0,"tix":false,"tofl":false,
         "rnd":0,"pre":"","suf":"","lfac":1,"dsep":".","aunit":0,"azin":0,
         "alt":false,"altu":2,"altd":2,"altf":25.4,"altrnd":0,"apre":"","asuf":"","altz":0,
         "tol":"none","tp":0,"tm":0,"tdec":2,"tfac":1,"tolj":1,"tzin":0}"#;
@@ -195,6 +196,8 @@ fn dim_parts_of(e: &Entity) -> (Option<&Obj>, &str) {
 /// The text a style writes for the measurement v (drawing units, or radians for angular): (main, tol).
 pub fn dim_value(e: &Entity, v: f64) -> (String, Option<Tol>) {
     let (st, kind) = dim_parts_of(e);
+    // a jogged radius is written like a radius (dims.js `asStyled`)
+    let kind = if kind == "jogged" { "radius" } else { kind };
     let st = full(st);
     let sep = if st.str_is("dsep", ",") { "," } else { "." };
     let mut main;
@@ -361,7 +364,7 @@ pub fn arrow_parts(kind: &str, tip: P2, ang: f64, size: f64, base: &Base) -> Vec
 // ---------------------------------------------------------------------------------------------------------------
 // The parts
 
-fn role(e: &Entity) -> Option<&str> {
+pub(crate) fn role(e: &Entity) -> Option<&str> {
     e.extra.get("role").and_then(Value::as_str)
 }
 /// col(c): c === undefined ? 0 : c

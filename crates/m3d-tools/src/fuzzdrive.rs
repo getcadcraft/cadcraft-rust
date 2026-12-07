@@ -6,6 +6,7 @@
 //! A component is never placed inside an open group (a definition holding itself is the kernel's walk budget case,
 //! slow by design).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::ops::{Sel, add_polygon, add_spline, connected, ngon_pts, push_pull, rect_pts, tag_curve};
 use cc_m3d::vec::{P3, translation};

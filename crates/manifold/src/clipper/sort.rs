@@ -9,7 +9,7 @@
 //!
 //! Indices are checked (an inconsistent comparator ends the sort with an error instead of reading out of bounds).
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use crate::util::{Fault, R};
 
 struct S<'a, T: Copy, F: Fn(&T, &T) -> bool> {

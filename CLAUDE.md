@@ -480,6 +480,30 @@ A stdio JSON-RPC 2.0 server (`app-cli mcp`) wrapping the same methods as tools. 
 7. `cargo deny check`
 8. `cargo xtask fuzz --smoke` (each fuzz target over its corpus plus 30 s; nightly CI runs longer; needs nightly toolchain, so it may run in CI only)
 
+The gate raises the stack rustc gets (`RUST_MIN_STACK` = 256 MB, set in `xtask`): the biggest crates (`cc-ui-egui`,
+`cc-m3d-tools`) overflow rustc's default 8 MB stack inside its recursive HIR walk, which shows up as intermittent
+SIGSEGVs and an "uninterned StableCrateId" ICE, a different crate on each run (the kernel log says
+`segfault ... error 6 in librustc_driver`). Run the steps through `cargo xtask …`; a raw `cargo clippy`/`cargo test`
+wants `export RUST_MIN_STACK=268435456` first.
+
+**A rustc crash can poison the build cache — clear the crate before blaming the code.** When rustc dies mid-codegen it
+can leave a **truncated/corrupt `.rlib`** in `target/debug/deps`, and cargo then treats it as fresh, so every later
+link fails on that crate instead of rebuilding it: `rust-lld: error: … sh_addralign is not a power of 2` /
+`section sh_addralign is too large` (measured 2026-12-06 on `libcc_cad_geom-*.rlib`, one bad member out of sixteen
+objects; recompiling from a clean archive fixed it instantly). So after a SIGSEGV, `rm` the failing crate's
+`lib<name>-<hash>.rlib`/`.rmeta` or run `cargo clean -p <crate>` before retrying, and only then read the next error.
+The corrupt archive is detectable without a build: parse each ELF member's section headers and look for an
+`sh_addralign` that is not a power of two. A crash that leaves *nothing* on disk is the ordinary flake — raise
+`RUST_MIN_STACK` and retry.
+
+**When a constraint is removed, sweep the comments that cite it.** SER243 removed the port's `no_std` scaffolding and
+left ten code comments and four manifest comments still explaining a shim by a constraint that no longer held
+("SerenityOS has no `std`", "the no-stdify pass moved the maps here", "on SerenityOS") — and a proposed fix on the PR
+swapped the wrong half of one: the target being single-threaded is why a process-wide flag is *equivalent*, not why
+`thread_local!` was unavailable. Grep for the constraint's *phrases*, not only its attributes: `#![no_std]` is easy
+to find, ``has no `std` `` is not. A stale reason is worse than no reason, because it defends code that could now be
+simpler.
+
 Workflow:
 
 - **One task id per commit:** `M2.1: caret navigation in the text tool`. Do not commit unrelated edits together. Do not commit build output.

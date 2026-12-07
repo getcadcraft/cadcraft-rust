@@ -17,6 +17,6 @@ workspace = true
 
 [dependencies]
 cc-lang.workspace = true
-serde_json.workspace = true
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }
 # FreeBSD msun (fdlibm) in Rust: the same atan2 V8 uses, bit for bit (sin / cos are ported in jsmath.rs)
 libm = "0.2.16"

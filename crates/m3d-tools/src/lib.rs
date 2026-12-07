@@ -29,7 +29,9 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 // counts and indices become JS numbers (f64) by design
 #![allow(clippy::cast_precision_loss)]
+// std on every target: this crate sits above the engine core (its tools layer needs std's hashers).
 
+#[macro_use]
 pub mod camera;
 pub mod catalog;
 pub mod collide;

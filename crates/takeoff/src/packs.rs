@@ -1,7 +1,7 @@
 //! `packs.js` — trade packs (TK.1): a data-only kind of add-on. A pack file is as untrusted as a project file: every
 //! field is checked, bad parts are dropped with a warning, anything malformed is refused. Items install with EMPTY
 //! rates; sample rates only as a labelled block (region, date, currency), only when asked.
-
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
@@ -397,7 +397,7 @@ pub fn pack_entries(pack: &Value, system: &str, samples: bool) -> Vec<Value> {
             })
             .unwrap_or_default();
         e.insert("components".into(), Value::Array(comps));
-        let note_parts: Vec<String> = std::iter::once(it.get("note"))
+        let note_parts: Vec<String> = core::iter::once(it.get("note"))
             .chain(jv::arr(it.get("assume")).map_or(&[][..], Vec::as_slice).iter().map(Some))
             .filter(|v| jv::truthy(*v))
             .map(jv::to_string)

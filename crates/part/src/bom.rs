@@ -1,6 +1,7 @@
 //! bom.js (+ the material list of materials.js) — part properties, materials and the bill of materials of an
 //! assembly: `MATERIALS`, `presetOf`, `readMaterial`, `readPartProps`, `massOf`, `bomRows`, `csvCell`, `bomCsv`.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;

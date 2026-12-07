@@ -2,7 +2,7 @@
 //! grid of triangles to sculpt. Both return the new group definition's id (call inside `Model::change`).
 
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use cc_m3d::def::{Def, edge_faces, ef_get};

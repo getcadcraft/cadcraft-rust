@@ -6,8 +6,9 @@
 //! * JavaScript `undefined` is "absent": [`Obj::set_opt`] with `None` removes the key.
 //! * [`V::Bytes`] (a `Uint8Array` in the JS record) prints as base64, as `plain()` in read.js does.
 
+use core::fmt::Write as _;
+#[allow(unused_imports)]
 use std::borrow::Cow;
-use std::fmt::Write as _;
 
 pub type Key = Cow<'static, str>;
 
@@ -207,7 +208,7 @@ macro_rules! obj {
     () => { $crate::value::Obj::new() };
     ($($k:expr => $v:expr),+ $(,)?) => {{
         let mut o = $crate::value::Obj::with_capacity(8);
-        $( o.0.push((::std::borrow::Cow::from($k), $crate::value::V::from($v))); )+
+        $( o.0.push(($crate::__macro_rt::Cow::from($k), $crate::value::V::from($v))); )+
         o
     }};
 }
@@ -309,6 +310,7 @@ impl Obj {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn json_shapes() {

@@ -11,12 +11,13 @@
 //! revision GUID of a restored NURBSURFACE. `GuidMode::Sequence` is the deterministic source the parity harness also
 //! installs in the JS (`getRandomValues` filling call k with bytes `(16k + i) & 255`).
 
+#[allow(unused_imports)]
 use std::collections::{HashMap, HashSet};
 
 use crate::obj;
 use crate::util::{to_i32, to_u32, usize_to_f64};
 use crate::value::{Obj, V};
-use crate::w_bits::{LOST, at_least, version_num};
+use crate::w_bits::{at_least, lost_count, lost_reset, version_num};
 use crate::w_container::{Jds, Parts, layout_r2000, layout_r2004, version_info};
 use crate::w_js::{arr, field, hex_key, hex_upper, int32, js_entries, js_string, js_trim, nn, num, ok_p, p3_of, str_or, to_number, truthy};
 use crate::w_objects::{Classes, Cx, Env, Rec, encode_classes, encode_header, encode_object, julian, ltype_ref, style_ref};
@@ -51,8 +52,8 @@ impl Guids {
     pub fn new(mode: GuidMode) -> Self {
         let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
         if mode == GuidMode::Random {
-            use std::hash::{BuildHasher, Hasher};
-            let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+            use core::hash::Hasher;
+            let mut h = core::hash::BuildHasher::build_hasher(&std::collections::hash_map::RandomState::default());
             h.write_u64(crate::util::f64_to_u64(now_ms()));
             state = h.finish() | 1;
         }
@@ -95,7 +96,7 @@ fn fmt_guid(b: &[u8; 16], upper: bool) -> String {
     format!("{{{}-{}-{}-{}-{}}}", s(0, 8), s(8, 12), s(12, 16), s(16, 20), s(20, 32))
 }
 pub fn now_ms() -> f64 {
-    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).map_or(0.0, f64::floor)
+    cc_platform::unix_ms() as f64
 }
 
 /// DXF lineweights (1/100 mm) in the order of the DWG lineweight index.
@@ -219,7 +220,7 @@ pub fn slice_units(s: &str, n: usize) -> String {
 }
 /// JS string `<` (UTF-16 code unit order).
 pub fn js_lt(a: &str, b: &str) -> bool {
-    a.encode_utf16().cmp(b.encode_utf16()) == std::cmp::Ordering::Less
+    a.encode_utf16().cmp(b.encode_utf16()) == core::cmp::Ordering::Less
 }
 /// `/^\*paper_space\d*$/i`
 fn is_ps_name(s: &str) -> bool {
@@ -244,11 +245,11 @@ pub fn js_sort<T, F: FnMut(&T, &T) -> f64>(a: &mut [T], mut cmp: F) {
         a.sort_by(|x, y| {
             let c = cmp(x, y);
             if c < 0.0 {
-                std::cmp::Ordering::Less
+                core::cmp::Ordering::Less
             } else if c > 0.0 {
-                std::cmp::Ordering::Greater
+                core::cmp::Ordering::Greater
             } else {
-                std::cmp::Ordering::Equal
+                core::cmp::Ordering::Equal
             }
         });
         return;
@@ -456,7 +457,7 @@ pub fn write_dwg_opts(model: &Obj, opts: &WriteOpts) -> Result<(Vec<u8>, Obj), S
     let Some(version) = VERSIONS.iter().copied().find(|x| *x == v0) else {
         return Err(format!("writeDwg: version {v0} is not supported (use one of {})", VERSIONS.join(", ")));
     };
-    LOST.with(|l| l.set(0));
+    lost_reset();
     let created = opts.created_ms.unwrap_or_else(now_ms);
     let mut w = W::new(model, version, created, opts.guid);
     w.run()
@@ -1034,7 +1035,11 @@ impl<'m> W<'m> {
                 let h = if i > 0 { self.next() } else { self.h.vport };
                 self.actives.push((Some(v.clone()), h));
             }
-        } else if act_in.len() == 1 && num(act_in.first().and_then(|v| v.get("twist")), 0.0) != 0.0 {
+        } else if act_in.len() == 1
+            && (num(act_in.first().and_then(|v| v.get("twist")), 0.0) != 0.0
+                || num(act_in.first().and_then(|v| v.get("viewHeight")), 0.0) > 0.0
+                || act_in.first().and_then(|v| v.get("center")).is_some_and(V::truthy))
+        {
             self.actives.push((act_in.first().cloned(), self.h.vport));
         } else {
             self.actives.push((None, self.h.vport));
@@ -1278,7 +1283,7 @@ impl<'m> W<'m> {
         // the environment for the encoders
         let block_hdr: Vec<f64> = self.blocks.iter().map(|b| b.hdr).collect();
         let model_classes = self.x.cls_by_num.clone();
-        let mut recs = std::mem::take(&mut self.recs);
+        let mut recs = core::mem::take(&mut self.recs);
         let mut objects: Vec<(f64, Vec<u8>)> = Vec::with_capacity(recs.len());
         let mut entities = 0u32;
         let mut internal = Vec::new();
@@ -1307,7 +1312,7 @@ impl<'m> W<'m> {
             classes = cx.classes;
         }
         self.notes.extend(internal);
-        objects.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        objects.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal));
         let mut hv = hdr_in.clone();
         if hv.get("INSUNITS").is_none() {
             hv.set("INSUNITS", 0);
@@ -1358,23 +1363,23 @@ impl<'m> W<'m> {
             let n = self.lost_rgb;
             self.notes.push(crate::w_msg::msg("ccdwg.write.true_colours", &[("n", &n.to_string())]));
         }
-        let lost = LOST.with(std::cell::Cell::get);
+        let lost = lost_count();
         if lost > 0 {
             self.notes.push(crate::w_msg::msg("ccdwg.write.chars_lost", &[("n", &lost.to_string())]));
         }
         let mut report = obj! { "version" => self.version };
         report.set("notes", self.notes.iter().map(|s| V::from(s.as_str())).collect::<Vec<V>>());
-        report.set("counts", std::mem::take(&mut self.counts));
-        report.set("skipped", std::mem::take(&mut self.skipped));
-        report.set("layers", std::mem::take(&mut self.report_layers));
-        let handles = Obj(std::mem::take(&mut self.handles).into_iter().map(|(k, v)| (std::borrow::Cow::Owned(k), V::Str(v))).collect());
+        report.set("counts", core::mem::take(&mut self.counts));
+        report.set("skipped", core::mem::take(&mut self.skipped));
+        report.set("layers", core::mem::take(&mut self.report_layers));
+        let handles = Obj(core::mem::take(&mut self.handles).into_iter().map(|(k, v)| (std::borrow::Cow::Owned(k), V::Str(v))).collect());
         report.set("handles", handles);
         report.set(
             "renamed",
             obj! {
-                "layers" => std::mem::take(&mut self.renamed_layers),
-                "blocks" => std::mem::take(&mut self.renamed_blocks),
-                "layouts" => std::mem::take(&mut self.renamed_layouts),
+                "layers" => core::mem::take(&mut self.renamed_layers),
+                "blocks" => core::mem::take(&mut self.renamed_blocks),
+                "layouts" => core::mem::take(&mut self.renamed_layouts),
             },
         );
         report.set("objects", n_objects);
@@ -1653,7 +1658,7 @@ impl<'m> W<'m> {
                 self.written_defs.iter().map(|(_, d)| V::Arr(vec![d.g("name").cloned().unwrap_or(V::Null), V::Num(d.h())])).collect();
             extra.push(Rec::new(obj! { "t" => "DICTIONARY", "h" => dict_h, "owner" => hf.nod, "reactors" => hs(vec![hf.nod]), "items" => items, "hardOwner" => true }));
             extra.push(Rec::new(obj! { "t" => "RASTERVARIABLES", "h" => vars_h, "owner" => hf.nod, "reactors" => hs(vec![hf.nod]) }));
-            for (_, d) in std::mem::take(&mut self.written_defs) {
+            for (_, d) in core::mem::take(&mut self.written_defs) {
                 let mut d = d;
                 d.o.set("owner", dict_h);
                 let mut rs = arr(d.g("reactors")).to_vec();
@@ -1782,7 +1787,7 @@ impl<'m> W<'m> {
         }
         // blocks and their entities
         for bi in 0..self.blocks.len() {
-            let ents = self.blocks.get_mut(bi).map(|x| std::mem::take(&mut x.ents)).unwrap_or_default();
+            let ents = self.blocks.get_mut(bi).map(|x| core::mem::take(&mut x.ents)).unwrap_or_default();
             let Some(b) = self.blocks.get(bi).cloned() else { continue };
             let top_h: Vec<f64> = ents.iter().filter_map(|l| l.first()).map(Rec::h).collect();
             let has_attrs = ents.iter().filter_map(|l| l.first()).any(|r| r.t() == "ATTDEF");
@@ -1981,6 +1986,7 @@ pub fn js_min(a: f64, b: f64) -> f64 {
 
 #[cfg(test)]
 mod js_max_tests {
+
     #[test]
     fn signed_zeros_order_as_in_js() {
         assert!(super::js_max(0.0, -0.0).is_sign_positive());
@@ -2025,6 +2031,7 @@ pub enum Conv {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     fn opts(v: &str) -> WriteOpts {
         WriteOpts { version: v.into(), created_ms: Some(1_791_720_000_000.0), guid: GuidMode::Sequence }

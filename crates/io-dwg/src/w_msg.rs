@@ -1,5 +1,6 @@
 //! The writer's report notes (lib/dwg/messages.js, the `ccdwg.write.*` keys, English), with msg()'s fills and plurals.
 
+#[allow(unused_imports)]
 fn text(key: &str) -> Option<(&'static str, &'static str)> {
     Some(match key {
         "ccdwg.write.eed_dropped" => (

@@ -3,6 +3,7 @@
 //! `Number.isFinite`) and write `JSON.stringify` text (numbers as `String(x)`, the same escapes, the `null, 1`
 //! indentation of a part file).
 
+#[allow(unused_imports)]
 use crate::js;
 use serde_json::{Map, Value};
 
@@ -181,7 +182,7 @@ fn push_str(out: &mut String, t: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if (c as u32) < 0x20 => {
-                use std::fmt::Write as _;
+                use core::fmt::Write as _;
                 let _ = write!(out, "\\u{:04x}", c as u32);
             }
             c => out.push(c),

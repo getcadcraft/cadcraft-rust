@@ -1,5 +1,6 @@
 //! The AcDb:Header variables (port of lib/dwg/header-vars.js, read side; spec ch. 9).
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res};
 use crate::util::handle_hex;
 use crate::value::{Obj, V};

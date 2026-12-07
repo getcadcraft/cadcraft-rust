@@ -1,5 +1,6 @@
 //! Colours (AutoCAD Color Index) and type names: doc.js's `aciHex`, `nearestAci`, `resolveColor`, `typeName`.
 
+#[allow(unused_imports)]
 use crate::entity::{Color, Entity};
 use crate::js;
 

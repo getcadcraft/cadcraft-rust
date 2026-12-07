@@ -59,6 +59,7 @@ mod hull;
 mod ifc;
 mod iocad;
 mod lisp;
+#[cfg(not(target_os = "serenity"))]
 mod livecli;
 mod m3d;
 mod m3dio;
@@ -109,7 +110,21 @@ fn main() -> ExitCode {
         "cmds" => cmds::cmds(&rest),
         "lisp" => lisp::lisp(&rest),
         "cloudbench" => cloudcli::bench(&rest),
-        "live-server" => livecli::run(&rest),
+        "live-server" => {
+            #[cfg(not(target_os = "serenity"))]
+            {
+                livecli::run(&rest)
+            }
+            // The LAN live server needs socket2, which needs socket constants the SerenityOS libc module does not
+            // declare yet (SOCK_RAW, IPV6_RECVHOPLIMIT, ...). Say so instead of failing to build.
+            #[cfg(target_os = "serenity")]
+            {
+                eprintln!(
+                    "live-server: LAN live mode is not available on SerenityOS yet (socket2 needs socket constants missing from the serenity libc module)"
+                );
+                std::process::ExitCode::FAILURE
+            }
+        }
         "mcp" => mcp::run(&rest.iter().map(|s| s.to_string()).collect::<Vec<_>>()),
         "import" => iocad::import(&rest),
         "dxf-out" => iocad::dxf_out(&rest),

@@ -11,6 +11,7 @@
 //! Where the JS reads the clock (`ev.time ?? Date.now()` for double clicks) an event without a time counts as a second
 //! after the last press (never a double click): commands stay deterministic.
 
+#[allow(unused_imports)]
 mod draw;
 mod edit;
 mod measure;
@@ -183,7 +184,7 @@ pub struct Host {
     pub scoped_previews: bool,
     /// the tools read the display unit since this was last cleared (a page whose unit getter has side effects —
     /// CadCraft's `th.units` syncs the model's unit — acts on it)
-    pub units_read: std::cell::Cell<bool>,
+    pub units_read: core::cell::Cell<bool>,
 }
 
 impl Host {
@@ -209,7 +210,7 @@ impl Host {
             extra: None,
             linear_order: false,
             scoped_previews: true,
-            units_read: std::cell::Cell::new(false),
+            units_read: core::cell::Cell::new(false),
         }
     }
     /// The key of the extra edges in the scene (None: none).
@@ -570,19 +571,19 @@ impl Tools {
 
     /// Run `f` on the current tool, taken out of `self` (so it can reach the Tools and the host).
     pub fn with_tool<R>(&mut self, f: impl FnOnce(&mut dyn ToolImpl, &mut Tools) -> Res<R>, none: R) -> Res<R> {
-        let mut tl = std::mem::replace(&mut self.tool, Tool::Detached);
-        let saved = std::mem::replace(&mut self.replaced, false);
+        let mut tl = core::mem::replace(&mut self.tool, Tool::Detached);
+        let saved = core::mem::replace(&mut self.replaced, false);
         let r = match tl.imp_mut() {
             Some(x) => f(x, self),
             None => Ok(none),
         };
-        let replaced = std::mem::replace(&mut self.replaced, saved);
+        let replaced = core::mem::replace(&mut self.replaced, saved);
         if replaced {
             // set() ran inside: the old tool was cancelled there in the JS (only its own fields change)
             if let Some(x) = tl.imp_mut() {
-                let mut tmp = std::mem::replace(&mut self.tool, Tool::Detached);
+                let mut tmp = core::mem::replace(&mut self.tool, Tool::Detached);
                 let c = x.cancel(self);
-                std::mem::swap(&mut self.tool, &mut tmp);
+                core::mem::swap(&mut self.tool, &mut tmp);
                 c?;
             }
         } else {
@@ -665,7 +666,7 @@ impl Tools {
     /// Run the work queued during an event (the JS's microtasks).
     pub fn flush(&mut self) -> Res<()> {
         while !self.micro.is_empty() {
-            let list = std::mem::take(&mut self.micro);
+            let list = core::mem::take(&mut self.micro);
             for m in list {
                 match m {
                     Micro::FollowRun(fid, path) => {

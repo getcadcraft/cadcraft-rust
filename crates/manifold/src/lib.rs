@@ -83,6 +83,7 @@
     clippy::cast_possible_wrap
 )]
 
+#[allow(unused_imports)]
 mod boolean3;
 mod boolean_result;
 mod clipper;

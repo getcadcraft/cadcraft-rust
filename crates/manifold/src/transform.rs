@@ -12,7 +12,7 @@
 // and binary forms, with or without modification, are permitted provided that the conditions of that licence are met;
 // NVIDIA's name may not be used to endorse or promote products derived from this software.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::Status;
 use crate::collider::Collider;
 use crate::disjoint::DisjointSets;

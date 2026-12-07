@@ -17,8 +17,8 @@ workspace = true
 
 [dependencies]
 zlib-rs = { version = "0.6.8", default-features = false, features = ["rust-allocator"] }
-crc32fast = "1.5"
-memchr = "2.7"
+crc32fast = { version = "1.5", default-features = false }
+memchr = { version = "2.7", default-features = false, features = ["alloc"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "serenity")))'.dependencies]
 rayon = "1"

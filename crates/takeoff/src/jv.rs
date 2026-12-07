@@ -2,7 +2,7 @@
 //! objects and clones it through `JSON.parse(JSON.stringify(…))`), so the port keeps it as a `Value` with the JS key
 //! order (`preserve_order`) and these helpers give the JS semantics the modules rely on: `typeof x === 'number'`,
 //! truthiness, `String(x)`, `Number.isInteger`, `JSON.stringify` with V8's number text.
-
+#[allow(unused_imports)]
 use serde_json::{Map, Value};
 
 pub type Obj = Map<String, Value>;
@@ -334,7 +334,7 @@ pub fn quote(out: &mut String, s: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if (c as u32) < 0x20 => {
-                let _ = std::fmt::Write::write_fmt(out, format_args!("\\u{:04x}", c as u32));
+                let _ = core::fmt::Write::write_fmt(out, format_args!("\\u{:04x}", c as u32));
             }
             c => out.push(c),
         }

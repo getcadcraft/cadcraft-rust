@@ -2,6 +2,7 @@
 //! the part's mesh (colours stored as f32, a Float32Array in the JS), the live section view's plane arithmetic, and
 //! the cotangent-Laplacian curvature and zebra test they use.
 
+#[allow(unused_imports)]
 use crate::faces::Mesh;
 use crate::i18n::t;
 use crate::js;
@@ -74,7 +75,7 @@ fn unit(a: V3) -> V3 {
 
 /// `draftAngle(n, pull)`.
 pub fn draft_angle(n: V3, pull: V3) -> f64 {
-    js::asin(js::max(-1.0, js::min(1.0, n[0] * pull[0] + n[1] * pull[1] + n[2] * pull[2]))) * 180.0 / std::f64::consts::PI
+    js::asin(js::max(-1.0, js::min(1.0, n[0] * pull[0] + n[1] * pull[1] + n[2] * pull[2]))) * 180.0 / core::f64::consts::PI
 }
 
 fn tri(m: &Mesh, t: usize) -> (V3, V3, V3) {
@@ -136,7 +137,7 @@ pub fn zebra(n: V3, view: V3, stripes: f64) -> bool {
     let d = v::norm(view);
     let r = v::sub(d, v::mul(n, 2.0 * v::dot(d, n)));
     let a = js::atan2(r[0], r[2]);
-    let x = ((a / std::f64::consts::PI + 1.0) * stripes / 2.0).floor();
+    let x = ((a / core::f64::consts::PI + 1.0) * stripes / 2.0).floor();
     x % 2.0 != 0.0 && !x.is_nan()
 }
 
@@ -234,7 +235,7 @@ pub fn curvature(m: &Mesh) -> (Vec<f64>, Vec<f64>, Vec<bool>) {
             continue;
         }
         let bd = boundary.get(i).copied().unwrap_or(false);
-        let pi = std::f64::consts::PI;
+        let pi = core::f64::consts::PI;
         if let Some(g) = gauss.get_mut(i) {
             *g = ((if bd { pi } else { 2.0 * pi }) - angle.get(i).copied().unwrap_or(0.0)) / ar;
         }

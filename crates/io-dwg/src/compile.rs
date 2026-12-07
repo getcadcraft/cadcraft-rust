@@ -16,8 +16,9 @@
 //! What JS would throw on (a missing point, runaway recursion) never panics here: missing numbers are NaN and the
 //! recursion is bounded.
 
+use core::f64::consts::TAU;
 use std::collections::{HashMap, HashSet};
-use std::f64::consts::TAU;
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_cad_geom::jsmath::JsMath;
@@ -1575,16 +1576,16 @@ fn collation_elements(s: &str, numeric: bool) -> Vec<(Prim, u32, u8)> {
 
 /// A natural, ICU-root-like comparison (primary: letters case-insensitive, digit runs by value; then accents;
 /// then case, lower before upper) — what `localeCompare(b, undefined, {numeric: true})` gives for layer names.
-pub fn collate(a: &str, b: &str) -> std::cmp::Ordering {
+pub fn collate(a: &str, b: &str) -> core::cmp::Ordering {
     collate_with(a, b, true)
 }
 
 /// [`collate`] without `numeric`: what a plain `a.localeCompare(b)` gives (digits one at a time).
-pub fn collate_plain(a: &str, b: &str) -> std::cmp::Ordering {
+pub fn collate_plain(a: &str, b: &str) -> core::cmp::Ordering {
     collate_with(a, b, false)
 }
 
-fn collate_with(a: &str, b: &str, numeric: bool) -> std::cmp::Ordering {
+fn collate_with(a: &str, b: &str, numeric: bool) -> core::cmp::Ordering {
     let (ea, eb) = (collation_elements(a, numeric), collation_elements(b, numeric));
     let p = ea.iter().map(|e| &e.0).cmp(eb.iter().map(|e| &e.0));
     if p.is_ne() {
@@ -1704,7 +1705,7 @@ pub fn compile_drawing(model: &Obj, version_tag: &str, xrefs: &[(String, Obj)]) 
             !n.eq_ignore_ascii_case("model")
         })
         .collect();
-    layouts.sort_by(|a, b| nn_n(a.get("tabOrder"), 0.0).partial_cmp(&nn_n(b.get("tabOrder"), 0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    layouts.sort_by(|a, b| nn_n(a.get("tabOrder"), 0.0).partial_cmp(&nn_n(b.get("tabOrder"), 0.0)).unwrap_or(core::cmp::Ordering::Equal));
     for l in layouts {
         let Some(&(ri, rec)) = l.str("block").and_then(|b| main.by_handle.get(b)) else { continue };
         if model_space.is_some_and(|(mi, _)| mi == ri) {
@@ -1773,17 +1774,17 @@ pub fn compile_drawing(model: &Obj, version_tag: &str, xrefs: &[(String, Obj)]) 
         });
     }
 
-    let mut layers = std::mem::take(&mut c.layers);
+    let mut layers = core::mem::take(&mut c.layers);
     layers.sort_by(|a, b| collate(&a.name, &b.name));
     Drawing {
         version: version_tag.to_string(),
         release: release_of(version_tag).to_string(),
         units: units_of(model.obj("header").and_then(|h| h.get("INSUNITS"))).to_string(),
         xrefs: xref_names.into_iter().map(|name| XrefInfo { loaded: xinfo.contains_key(&name.to_lowercase()), name }).collect(),
-        images: std::mem::take(&mut c.images),
+        images: core::mem::take(&mut c.images),
         layers,
         spaces,
-        stats: std::mem::take(&mut c.stats),
+        stats: core::mem::take(&mut c.stats),
     }
 }
 
@@ -1795,8 +1796,9 @@ pub fn to_json(d: &Drawing) -> String {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
-    use std::cmp::Ordering::*;
+    use core::cmp::Ordering::*;
 
     #[test]
     fn natural_order() {

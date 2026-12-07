@@ -10,7 +10,7 @@
 
 // fdlibm's constants are written as in its sources (Rust reads them to the same doubles)
 #![allow(clippy::excessive_precision, clippy::approx_constant)]
-
+#[allow(unused_imports)]
 /// `x.jsin()` = `Math.sin(x)` etc.
 pub trait JsMath {
     fn jsin(self) -> f64;
@@ -167,7 +167,7 @@ fn rem_pio2(x: f64) -> Option<(i32, f64, f64)> {
     let mut w = fnn * PIO2_1T;
     let mut y0 = r - w;
     // npio2_hw[n - 1]: the high word of n·π/2
-    let quick = n < 32 && ix != hi(fnn * std::f64::consts::FRAC_PI_2);
+    let quick = n < 32 && ix != hi(fnn * core::f64::consts::FRAC_PI_2);
     if !quick {
         let j = (ix >> 20) & 0x7ff;
         let i = j.wrapping_sub((hi(y0) >> 20) & 0x7ff);
@@ -244,7 +244,7 @@ mod tests {
             0x404858EB, 0x404921FB,
         ];
         for (i, w) in T.iter().enumerate() {
-            assert_eq!(hi(f64::from(u32::try_from(i + 1).unwrap()) * std::f64::consts::FRAC_PI_2), *w, "n = {}", i + 1);
+            assert_eq!(hi(f64::from(u32::try_from(i + 1).unwrap()) * core::f64::consts::FRAC_PI_2), *w, "n = {}", i + 1);
         }
     }
     #[test]
@@ -252,7 +252,7 @@ mod tests {
         // V8 (Node 24): Math.sin / Math.cos of these arguments
         assert_eq!(fd_sin(0.5), 0.479425538604203);
         assert_eq!(fd_cos(1.0), 0.5403023058681398);
-        assert_eq!(fd_sin(std::f64::consts::PI), 1.2246467991473532e-16);
+        assert_eq!(fd_sin(core::f64::consts::PI), 1.2246467991473532e-16);
         assert_eq!(fd_cos(100.0), 0.8623188722876839);
     }
 }

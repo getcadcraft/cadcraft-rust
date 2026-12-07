@@ -21,6 +21,7 @@ Prefer art generated in code.
 | assets/lang/bimcraft/es-MX.json | CadCraft | BimCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/cadcraft/en.json | CadCraft | CadCraft 0.5's own language catalog (`public_html/assets/apps/cadcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/cadcraft/es-MX.json | CadCraft | CadCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
+| assets/lang/cadcraft/0.12.1/en.json | CadCraft | the `layerstate.*` strings of CadCraft 0.12.1's English catalog (`app/lang/en.json` at `cadcraft-v0.12.1`), laid over the frozen 0.5 catalog at run time | Apache-2.0 |
 | assets/lang/modelcraft/en.json | CadCraft | ModelCraft 0.5's own language catalog (`public_html/assets/apps/modelcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/modelcraft/es-MX.json | CadCraft | ModelCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/takeoffcraft/en.json | CadCraft | TakeoffCraft 0.5's own language catalog (`public_html/assets/apps/takeoffcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |

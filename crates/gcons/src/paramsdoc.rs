@@ -4,7 +4,7 @@
 //! below 360°). Every edit works on a draft (copies of the constraints and parameters), resolves it forward, solves
 //! the touched geometry (the first thing a dimension measures from held when it can be) and only then writes it all in
 //! one change: a solve that fails changes nothing and says why.
-
+#[allow(unused_imports)]
 use cc_cad::entity::{Entity, Geo};
 use cc_cad::js;
 use cc_cad::{Doc, DocError};
@@ -170,7 +170,7 @@ pub fn commit(
     let mut ad = CadAdapter::owning(doc, tr, cs);
     let mut dummy = Value::Null;
     let ap = cc_part::i18n::with_host(cc_cad::i18n::catalog(), || params::apply_params(&mut dummy, prm, &mut ad, None));
-    let mut dcs = std::mem::take(&mut ad.cs);
+    let mut dcs = core::mem::take(&mut ad.cs);
     let param_errors: Vec<&Problem> =
         ap.errors.iter().filter(|e| !e.at.starts_with("c:") || dcs.iter().any(|c| target_key(c) == e.at)).collect();
     if !param_errors.is_empty() {
@@ -237,7 +237,7 @@ pub fn commit(
     }
     doc.solving = true;
     let r = doc.change(label, |d| {
-        d.set_parametric(std::mem::take(&mut dcs), prm.to_json())?;
+        d.set_parametric(core::mem::take(&mut dcs), prm.to_json())?;
         for (id, e) in &updates {
             d.update_in(*id, e.clone(), cc_cad::doc::MODEL)?;
         }
@@ -335,7 +335,7 @@ pub fn add_constraint(doc: &mut Doc, tr: &Tr, typ: &str, refs: &[Ref], o: &AddOp
     let touch: Vec<u64> = refs.iter().map(|r| r.e).collect();
     let label = type_label(tr, typ).to_uppercase();
     let mut res =
-        commit(doc, tr, &label, cs, &prm, &touch, std::slice::from_ref(&c.id), if pinned.is_empty() { None } else { Some(pinned) })?;
+        commit(doc, tr, &label, cs, &prm, &touch, core::slice::from_ref(&c.id), if pinned.is_empty() { None } else { Some(pinned) })?;
     if res.ok {
         res.c = cons(doc).iter().find(|k| k.id == c.id).cloned();
     }

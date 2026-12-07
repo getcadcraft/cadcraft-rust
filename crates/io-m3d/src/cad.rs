@@ -6,8 +6,9 @@
 //! placed by an INSERT with its extrusion direction. A placement that is not a turn + scale is written out in place.
 //! Coordinates are in the model's display unit: inches for ft-in and in, else mm / cm / m.
 
+#[allow(unused_imports)]
+use cc_platform::once::Once;
 use std::collections::HashSet;
-use std::sync::OnceLock;
 
 use cc_m3d::Model;
 use cc_m3d::def::{Def, edge_faces, face_tris, key};
@@ -38,7 +39,7 @@ fn cad_units(u: &str) -> (&'static str, f64, f64) {
 
 /// The AutoCAD colour index palette (the DXF reference's: 1–9 named, 10–249 hue × value × pastel, 250–255 greys).
 fn aci() -> &'static [[f64; 3]; 256] {
-    static T: OnceLock<[[f64; 3]; 256]> = OnceLock::new();
+    static T: Once<[[f64; 3]; 256]> = Once::new();
     T.get_or_init(|| {
         let mut t = [[f64::NAN; 3]; 256];
         let named = [
@@ -388,7 +389,7 @@ pub fn export_dxf(model: &Model) -> Res<(String, CadReport)> {
             w("41", &df(ins.scale[0]));
             w("42", &df(ins.scale[1]));
             w("43", &df(ins.scale[2]));
-            w("50", &df((ins.rot * 180.0) / std::f64::consts::PI));
+            w("50", &df((ins.rot * 180.0) / core::f64::consts::PI));
             w("210", &df(ins.n[0]));
             w("220", &df(ins.n[1]));
             w("230", &df(ins.n[2]));

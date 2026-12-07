@@ -21,16 +21,22 @@
     clippy::indexing_slicing
 )]
 
+#[cfg(feature = "gpu")]
 pub mod lines3;
+#[cfg(feature = "gpu")]
 pub mod mesh3d;
+#[cfg(feature = "gpu")]
 pub mod points3;
+#[cfg(feature = "gpu")]
 pub mod pt;
+#[cfg(feature = "gpu")]
 pub mod still;
 
 use std::ops::Range;
 
 use cc_drawing::{Color, Space};
 use lyon_tessellation::{BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers, math::point, path::Path};
+#[cfg(feature = "gpu")]
 use wgpu::util::DeviceExt;
 
 /// The view: centre (world), zoom (physical pixels per world unit), twist (radians), viewport (physical pixels).
@@ -140,6 +146,7 @@ impl ViewUniform {
             px_per_mm: 0.0,
         }
     }
+    #[cfg(feature = "gpu")]
     fn bytes(&self) -> [u8; 64] {
         let mut out = [0u8; 64];
         let vals: [f32; 16] = [
@@ -177,6 +184,7 @@ pub struct BatchRange {
 }
 
 /// One space on the GPU.
+#[cfg(feature = "gpu")]
 pub struct SpaceMesh {
     pub origin: (f64, f64),
     pub batches: Vec<BatchRange>,
@@ -186,6 +194,7 @@ pub struct SpaceMesh {
     pub triangles: u64,
 }
 
+#[cfg(feature = "gpu")]
 impl std::fmt::Debug for SpaceMesh {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SpaceMesh")
@@ -325,6 +334,7 @@ pub fn build_geometry(space: &Space) -> SpaceGeometry {
     g
 }
 
+#[cfg(feature = "gpu")]
 impl SpaceMesh {
     pub fn upload(device: &wgpu::Device, g: &SpaceGeometry) -> SpaceMesh {
         let mk = |label: &str, bytes: &[u8]| {
@@ -351,8 +361,10 @@ impl SpaceMesh {
 
 /// Uniform slots per frame (the model, or a sheet plus up to this many viewports − 1).
 pub const SLOTS: u64 = 256;
+#[cfg(feature = "gpu")]
 const SLOT: u64 = 256;
 
+#[cfg(feature = "gpu")]
 pub struct Renderer {
     line_pipeline: wgpu::RenderPipeline,
     fill_pipeline: wgpu::RenderPipeline,
@@ -360,12 +372,14 @@ pub struct Renderer {
     bind: wgpu::BindGroup,
 }
 
+#[cfg(feature = "gpu")]
 impl std::fmt::Debug for Renderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Renderer")
     }
 }
 
+#[cfg(feature = "gpu")]
 impl Renderer {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, msaa: u32) -> Renderer {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

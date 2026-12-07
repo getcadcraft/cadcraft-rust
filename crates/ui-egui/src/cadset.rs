@@ -13,8 +13,10 @@ use serde_json::{Value, json};
 
 use crate::UiApp;
 
-/// view.js `CURSOR_SIZES`: (crosshair arm, pick box side, pick reach) in screen px.
-pub const CURSOR_SIZES: [(&str, f32, f32, f64); 3] = [("small", 20.0, 7.0, 5.0), ("medium", 40.0, 9.0, 6.0), ("large", 90.0, 13.0, 8.0)];
+/// view.js `CURSOR_SIZES`: (crosshair arm, pick box side, pick reach) in screen px. 0.12.1's fourth choice, "full", is
+/// CURSORSIZE 100: the crosshair reaches the drawing's edge (the arm is clipped by the canvas).
+pub const CURSOR_SIZES: [(&str, f32, f32, f64); 4] =
+    [("small", 20.0, 7.0, 5.0), ("medium", 40.0, 9.0, 6.0), ("large", 90.0, 13.0, 8.0), ("full", 100_000.0, 13.0, 8.0)];
 
 /// What Settings › CadCraft keeps (cadcraft.js `settings` minus the drafting toggles).
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +33,25 @@ pub struct CadSet {
     pub tabs_number: bool,
     /// the corner indicator: "auto" | "cube" | "axes" | "none"
     pub corner: String,
+    /// 0.12.1 Toolbar rows: "auto" (wrap to fit) | "2" | "1" (scrolls)
+    pub toolbar_rows: String,
+    /// the workspace presentation (0.12.1 S8b): "ribbon" (the desktop default) | "classic" (docked toolbar rows, a
+    /// text menu bar, the command line at the bottom and the status bar: the SerenityOS window's default)
+    pub presentation: String,
+    /// Settings › Selection cycling is "List" (`ccCycleList`): a click on overlapping objects shows the list
+    pub cycle_list: bool,
+    /// the full-screen (edge-to-edge) crosshair switch: `cad.crosshair=on|off`
+    pub crosshair: bool,
+    /// the interface style choice (`Layouts`: the shared one and this app's own)
+    pub layouts: crate::layout::Layouts,
+    /// Settings › Hardware specs: share the (preview-only here) report
+    pub hw_share: bool,
+    /// the one "Don't show this again" list
+    pub hidden: crate::layout::Hidden,
+    /// 0.12.1's `cc-tours`: the first-run tour may start by itself (Settings › CadCraft › First-drawing tour)
+    pub tour_auto: bool,
+    /// the remembered answers of "units on import"
+    pub import_units: crate::importunits::Store,
     /// the drafting toggles and the object snap kinds (cadcraft.js `settings.grid / ortho / osnap / polar / lwt /
     /// polarInc / kinds`): kept between runs and carried to every drawing opened, as 0.5 keeps them app-wide
     pub draft: Draft,
@@ -100,6 +121,15 @@ impl Default for CadSet {
             lasso_box: false,
             tabs_number: false,
             corner: "auto".into(),
+            toolbar_rows: "auto".into(),
+            presentation: "ribbon".into(),
+            cycle_list: false,
+            crosshair: false,
+            layouts: crate::layout::Layouts::default(),
+            hw_share: false,
+            hidden: crate::layout::Hidden::default(),
+            tour_auto: true,
+            import_units: crate::importunits::Store::default(),
             draft: Draft::default(),
             pushed_lasso: None,
         }
@@ -120,6 +150,21 @@ impl CadSet {
             "lasso": if self.lasso_box { "box" } else { "lasso" },
             "tabs": if self.tabs_number { "number" } else { "full" },
             "corner": self.corner,
+            "toolbarRows": self.toolbar_rows,
+            "presentation": self.presentation,
+            "cycleList": if self.cycle_list { "list" } else { "off" },
+            "crosshairAll": self.crosshair,
+            "layouts": self.layouts.json(),
+            "hwShare": self.hw_share,
+            "tourAuto": self.tour_auto,
+            "hidden": {
+                "start": self.hidden.start,
+                "startApp": self.hidden.start_app,
+                "startOther": self.hidden.start_other,
+                "newhere": self.hidden.newhere,
+                "fit": self.hidden.fit,
+            },
+            "importUnits": self.import_units.map.iter().map(|(k, a)| (k.clone(), json!([a.unit.clone(), a.at]))).collect::<serde_json::Map<_, _>>(),
             "grid": self.draft.grid,
             "ortho": self.draft.ortho,
             "osnap": self.draft.osnap,
@@ -140,22 +185,92 @@ impl CadSet {
         self.tabs_number = s("tabs") == "number";
         let c = s("corner");
         self.corner = if CORNERS.contains(&c) { c.to_string() } else { "auto".into() };
+        let r = s("toolbarRows");
+        self.toolbar_rows = crate::layout::Rows::parse(r).unwrap_or_default().as_str().to_string();
+        self.presentation = crate::workspace::Mode::parse(s("presentation")).unwrap_or_default().as_str().to_string();
+        self.cycle_list = s("cycleList") == "list";
+        self.crosshair = v.get("crosshairAll").and_then(Value::as_bool).unwrap_or(false);
+        self.layouts = crate::layout::Layouts::from_json(v.get("layouts").unwrap_or(&Value::Null));
+        self.hw_share = v.get("hwShare").and_then(Value::as_bool).unwrap_or(false);
+        self.tour_auto = v.get("tourAuto").and_then(Value::as_bool).unwrap_or(true);
+        if let Some(h) = v.get("hidden").filter(|h| h.is_object()) {
+            let b = |k: &str| h.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let n = h.get("startOther").and_then(Value::as_u64).filter(|n| *n <= 10_000).unwrap_or(0);
+            self.hidden = crate::layout::Hidden {
+                start: b("start"),
+                start_app: h.get("startApp").and_then(Value::as_str).filter(|s| s.len() <= 40).unwrap_or("").to_string(),
+                start_other: u32::try_from(n).unwrap_or(0),
+                newhere: b("newhere"),
+                fit: b("fit"),
+            };
+        }
+        self.import_units = crate::importunits::Store::default();
+        if let Some(m) = v.get("importUnits").and_then(Value::as_object) {
+            for (k, a) in m.iter().take(crate::importunits::MAX_FILES) {
+                if let Some(arr) = a.as_array()
+                    && let (Some(u), at) = (arr.first().and_then(Value::as_str), arr.get(1).and_then(Value::as_f64))
+                    && crate::importunits::is_unit(u)
+                {
+                    self.import_units.map.insert(k.clone(), crate::importunits::Answer { unit: u.to_string(), at: at.unwrap_or(0.0) });
+                }
+            }
+        }
         self.draft = Draft::load(v);
         self.pushed_lasso = None;
     }
     /// `settings.set {name: "cad.<key>=<value>"}`.
     pub fn set(&mut self, key: &str, v: &str) -> Result<(), String> {
+        self.set_for(key, v, "cadcraft")
+    }
+
+    /// The same, for the app showing (the layout scope is kept per app).
+    pub fn set_for(&mut self, key: &str, v: &str, app: &str) -> Result<(), String> {
         let bad = |allowed: &str| format!("settings.set: cad.{key} {v} is not one of {allowed}");
         match key {
             "cursor" if CURSOR_SIZES.iter().any(|x| x.0 == v) => self.cursor = v.to_string(),
-            "cursor" => return Err(bad("small, medium, large")),
+            "cursor" => return Err(bad("small, medium, large, full")),
             "paste" => self.paste_center = choose(v, "center", "lower-left").ok_or_else(|| bad("lower-left, center"))?,
             "pick" => self.pick_replace = choose(v, "replace", "add").ok_or_else(|| bad("add, replace"))?,
             "lasso" => self.lasso_box = choose(v, "box", "lasso").ok_or_else(|| bad("lasso, box"))?,
             "tabs" => self.tabs_number = choose(v, "number", "full").ok_or_else(|| bad("full, number"))?,
             "corner" if CORNERS.contains(&v) => self.corner = v.to_string(),
             "corner" => return Err(bad("auto, cube, axes, none")),
-            _ => return Err(format!("settings.set: no setting cad.{key} (cursor, paste, pick, lasso, corner, tabs)")),
+            "toolbar_rows" => self.toolbar_rows = crate::layout::Rows::parse(v).ok_or_else(|| bad("auto, 2, 1"))?.as_str().to_string(),
+            "presentation" => {
+                self.presentation = crate::workspace::Mode::parse(v).ok_or_else(|| bad("ribbon, classic"))?.as_str().to_string();
+            }
+            "cycle_list" => self.cycle_list = choose(v, "list", "off").ok_or_else(|| bad("off, list"))?,
+            "crosshair" => self.crosshair = choose(v, "on", "off").ok_or_else(|| bad("on, off"))?,
+            "hw_share" => self.hw_share = choose(v, "on", "off").ok_or_else(|| bad("on, off"))?,
+            "tour_auto" => self.tour_auto = choose(v, "on", "off").ok_or_else(|| bad("on, off"))?,
+            "layout_scope" => {
+                let scope = match v {
+                    "this" => crate::layout::Scope::ThisApp,
+                    "every" => crate::layout::Scope::EveryApp,
+                    _ => return Err(bad("this, every")),
+                };
+                let style = self.layouts.resolved(app).to_string();
+                self.layouts.set(app, scope, &style);
+            }
+            "style" => {
+                if v.is_empty() || v.len() > 80 {
+                    return Err(bad("a style id"));
+                }
+                let scope = self.layouts.scope(app);
+                self.layouts.set(app, scope, v);
+            }
+            "hidden_again" => {
+                if v == "all" {
+                    self.hidden.show_all();
+                } else if !self.hidden.show_again(v) {
+                    return Err(bad("start, start-other, newhere, fit, all"));
+                }
+            }
+            _ => {
+                return Err(format!(
+                    "settings.set: no setting cad.{key} (cursor, paste, pick, lasso, corner, tabs, toolbar_rows, presentation, cycle_list, crosshair, hw_share, tour_auto, layout_scope, style, hidden_again)"
+                ));
+            }
         }
         Ok(())
     }
@@ -219,6 +334,7 @@ pub fn push(app: &mut UiApp) {
     h.pick_replace = app.cadset.pick_replace;
     h.paste_center = app.cadset.paste_center;
     h.pick_px = reach;
+    h.cycle_list = app.cadset.cycle_list;
 }
 
 fn tr(k: &str) -> String {
@@ -227,7 +343,21 @@ fn tr(k: &str) -> String {
 
 /// CadCraft's sections of the Settings window (settings.inc's fieldsets), by their legend's key: the window lists
 /// them on the left and shows one ([`section`]).
-pub const SECTIONS: [&str; 6] = ["set.cursor", "set.paste_point", "set.clicking_objects", "set.lasso", "set.corner_indicator", "set.tabs"];
+pub const SECTIONS: [&str; 13] = [
+    "set.cursor",
+    "set.paste_point",
+    "set.clicking_objects",
+    "set.lasso",
+    "set.toolbar_rows",
+    "set.corner_indicator",
+    "set.tabs",
+    "set.cyclelist",
+    "shell.crosshair.legend",
+    "shell.layout",
+    "shell.hw.legend",
+    "set.tour",
+    "shell.hidden.legend",
+];
 
 /// A section's name (its legend).
 pub fn section_title(key: &str) -> String {
@@ -249,14 +379,16 @@ pub fn section(app: &UiApp, ui: &mut egui::Ui, key: &str, act: &mut Option<Strin
             }
         });
         ui.add_space(6.0);
-        crate::shell::note(ui, &t, &tr(hint));
+        if !hint.is_empty() {
+            crate::shell::note(ui, &t, &tr(hint));
+        }
     };
     match key {
         "set.cursor" => group(
             ui,
             "cursor",
             &c.cursor,
-            &[("small", "set.small"), ("medium", "set.medium"), ("large", "set.large")],
+            &[("small", "set.small"), ("medium", "set.medium"), ("large", "set.large"), ("full", "set.full_screen")],
             "set.crosshair_pick_box_drawing",
         ),
         "set.paste_point" => group(
@@ -294,6 +426,94 @@ pub fn section(app: &UiApp, ui: &mut egui::Ui, key: &str, act: &mut Option<Strin
             &[("full", "set.tabs.full"), ("number", "set.tabs.number")],
             "set.tabs.hint",
         ),
+        "set.toolbar_rows" => group(
+            ui,
+            "toolbar_rows",
+            &c.toolbar_rows,
+            &[("auto", "set.toolbar_rows.auto"), ("2", "set.toolbar_rows.2"), ("1", "set.toolbar_rows.1")],
+            "set.toolbar_rows.hint",
+        ),
+        "set.cyclelist" => group(
+            ui,
+            "cycle_list",
+            if c.cycle_list { "list" } else { "off" },
+            &[("off", "set.cyclelist.off"), ("list", "set.cyclelist.list")],
+            "set.cyclelist.hint",
+        ),
+        "shell.crosshair.legend" => {
+            let mut on = c.crosshair;
+            if ui.checkbox(&mut on, tr("shell.crosshair.all")).changed() {
+                *act = Some(format!("cad.crosshair={}", if on { "on" } else { "off" }));
+            }
+            ui.add_space(6.0);
+            crate::shell::note(ui, &t, &tr("shell.crosshair.hint"));
+        }
+        "shell.layout" => {
+            // S8b: the workspace presentation, in 0.12.1's own style words (the ribbon, or the classic workspace)
+            group(
+                ui,
+                "presentation",
+                &c.presentation,
+                &[("classic", crate::workspace::Mode::Classic.label_key()), ("ribbon", crate::workspace::Mode::Ribbon.label_key())],
+                "",
+            );
+            ui.separator();
+            ui.add_space(6.0);
+            let scope = c.layouts.scope(app.active_app());
+            group(
+                ui,
+                "layout_scope",
+                match scope {
+                    crate::layout::Scope::ThisApp => "this",
+                    crate::layout::Scope::EveryApp => "every",
+                },
+                &[("every", "shell.ws.scope.all"), ("this", "shell.ws.scope.app")],
+                "shell.ws.scope.hint",
+            );
+        }
+        "shell.hw.legend" => {
+            let mut on = c.hw_share;
+            if ui.checkbox(&mut on, tr("shell.hw.share")).changed() {
+                *act = Some(format!("cad.hw_share={}", if on { "on" } else { "off" }));
+            }
+            ui.add_space(6.0);
+            crate::shell::note(ui, &t, &tr("shell.hw.why"));
+            let report = crate::hardware::payload(&crate::hardware::Facts { app: app.active_app().to_string(), ..Default::default() });
+            let text = serde_json::to_string_pretty(&report).unwrap_or_default();
+            egui::CollapsingHeader::new(tr("shell.hw.preview")).id_salt("hw_report").show(ui, |ui| {
+                ui.add(egui::Label::new(egui::RichText::new(text).monospace().small()).wrap());
+            });
+        }
+        "set.tour" => {
+            if ui.add(crate::shell::Btn::new(tr("set.tour.again"))).clicked() {
+                *act = Some("cad.tour=open".into());
+            }
+            crate::shell::note(ui, &t, &tr("set.tour.hint"));
+            let mut on = c.tour_auto;
+            if ui.checkbox(&mut on, tr("set.tour.auto")).changed() {
+                *act = Some(format!("cad.tour_auto={}", if on { "on" } else { "off" }));
+            }
+            ui.add_space(6.0);
+            crate::shell::note(ui, &t, &tr("set.tour.auto.hint"));
+        }
+        "shell.hidden.legend" => {
+            crate::shell::note(ui, &t, &tr("shell.hidden.lede"));
+            let items = c.hidden.items();
+            if items.is_empty() {
+                ui.label(egui::RichText::new(tr("shell.hidden.none")).small().color(t.text_dim));
+            }
+            for it in items {
+                ui.horizontal(|ui| {
+                    ui.label(&it.label);
+                    if ui.small_button(tr("shell.hidden.again")).clicked() {
+                        *act = Some(format!("cad.hidden_again={}", it.id));
+                    }
+                });
+            }
+            if ui.small_button(tr("shell.hidden.all")).clicked() {
+                *act = Some("cad.hidden_again=all".into());
+            }
+        }
         _ => {}
     }
 }
@@ -303,7 +523,14 @@ impl CadSet {
     /// defaults (the drafting toggles and snap kinds stay as they are).
     pub fn reset(&mut self) {
         let draft = std::mem::take(&mut self.draft);
-        *self = CadSet { draft, ..CadSet::default() };
+        // the shared choices (interface style, the hidden list, the import answers, the hardware switch) are not this
+        // app's settings: the reference's Reset leaves them (settings.inc's note)
+        let layouts = std::mem::take(&mut self.layouts);
+        let hidden = std::mem::take(&mut self.hidden);
+        let import_units = std::mem::take(&mut self.import_units);
+        let hw_share = self.hw_share;
+        let presentation = std::mem::take(&mut self.presentation);
+        *self = CadSet { draft, layouts, hidden, import_units, hw_share, presentation, ..CadSet::default() };
     }
 }
 
@@ -480,6 +707,48 @@ mod tests {
         }
         let set = vec![("Plan".to_string(), "A-1".to_string())];
         assert_eq!(sheet_number_of("Plan", &set).as_deref(), Some("A-1"));
+    }
+
+    /// S8b: the workspace presentation is kept with the other preferences, and anything unknown reads back as the
+    /// ribbon (the desktop app's own default), never as a mode that does not exist.
+    #[test]
+    fn the_workspace_presentation_round_trips() {
+        let mut c = CadSet::default();
+        assert_eq!(c.presentation, "ribbon");
+        c.set("presentation", "classic").expect("classic");
+        assert_eq!(c.presentation, "classic");
+        assert!(c.set("presentation", "docked").is_err());
+        let mut b = CadSet::default();
+        b.load(&c.json());
+        assert_eq!(b.presentation, "classic");
+        b.load(&json!({"presentation": "Classic"}));
+        assert_eq!(b.presentation, "ribbon");
+        // Reset the app's settings leaves the shared presentation alone, as it leaves the style choice
+        let mut d = CadSet::default();
+        d.set("presentation", "classic").expect("classic");
+        d.reset();
+        assert_eq!(d.presentation, "classic");
+    }
+
+    /// S8c: the first-run tour's "start it by itself" switch is kept with the other preferences; a missing or foreign
+    /// value reads back on, as 0.12.1's `cc-tours !== 'off'` does.
+    #[test]
+    fn the_tour_auto_switch_round_trips() {
+        let mut c = CadSet::default();
+        assert!(c.tour_auto);
+        c.set("tour_auto", "off").expect("off");
+        assert!(!c.tour_auto);
+        assert!(c.set("tour_auto", "maybe").is_err());
+        let mut b = CadSet::default();
+        b.load(&c.json());
+        assert!(!b.tour_auto);
+        b.load(&json!({"tourAuto": "off"}));
+        assert!(b.tour_auto);
+        // Reset the app's settings turns it back on (0.12.1's cc-settings-reset calls setAppTourAuto(true))
+        let mut d = CadSet::default();
+        d.set("tour_auto", "off").expect("off");
+        d.reset();
+        assert!(d.tour_auto);
     }
 
     #[test]

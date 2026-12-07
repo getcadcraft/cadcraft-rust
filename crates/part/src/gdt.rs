@@ -2,6 +2,7 @@
 //! `newAnnotation`, `validate`, the untrusted reader `readNotes`, `describe`, and the symbol geometry
 //! (`annotationGeometry`: our own strokes and fills; texts carry only letters and numbers).
 
+#[allow(unused_imports)]
 use crate::font::char_advance;
 use crate::i18n::{F, t};
 use crate::js;
@@ -461,7 +462,7 @@ fn arrow_head(fills: &mut Vec<Fill>, tip: [f64; 2], from: [f64; 2]) {
 fn char_symbol(key: &str, c: [f64; 2], segs: &mut Vec<Seg>, fills: &mut Vec<Fill>) -> Result<(), String> {
     let r = 0.75 * H;
     let [cx, cy] = c;
-    let pi = std::f64::consts::PI;
+    let pi = core::f64::consts::PI;
     let l = |segs: &mut Vec<Seg>, x1: f64, y1: f64, x2: f64, y2: f64| segs.push([cx + x1 * r, cy + y1 * r, cx + x2 * r, cy + y2 * r]);
     let cc = |segs: &mut Vec<Seg>, x: f64, y: f64, rr: f64, a0: f64, sw: f64, n: usize| {
         poly(&circle_pts([cx + x * r, cy + y * r], rr * r, n, a0, sw), segs)
@@ -545,16 +546,16 @@ fn char_symbol(key: &str, c: [f64; 2], segs: &mut Vec<Seg>, fills: &mut Vec<Fill
 
 fn dia_symbol(c: [f64; 2], segs: &mut Vec<Seg>) {
     let r = 0.36 * H;
-    poly(&circle_pts(c, r, 32, 0.0, 2.0 * std::f64::consts::PI), segs);
+    poly(&circle_pts(c, r, 32, 0.0, 2.0 * core::f64::consts::PI), segs);
     let l = r * 1.35;
-    let a = std::f64::consts::PI / 3.0;
+    let a = core::f64::consts::PI / 3.0;
     segs.push([c[0] - l * js::cos(a), c[1] - l * js::sin(a), c[0] + l * js::cos(a), c[1] + l * js::sin(a)]);
 }
 const DIA_W: f64 = 0.9 * H;
 
 fn mod_symbol(letter: &str, c: [f64; 2], segs: &mut Vec<Seg>) {
     let r = 0.48 * H;
-    poly(&circle_pts(c, r, 32, 0.0, 2.0 * std::f64::consts::PI), segs);
+    poly(&circle_pts(c, r, 32, 0.0, 2.0 * core::f64::consts::PI), segs);
     let u = r * 0.5;
     let [x, y] = c;
     if letter == "M" {
@@ -747,7 +748,7 @@ pub fn annotation_geometry(a: &Value, anchor: [f64; 2]) -> Result<Geometry, Stri
         }
         "finish" => {
             let (h1, h2) = (1.4 * h, 3.0 * h);
-            let k = 1.0 / js::tan(std::f64::consts::PI / 3.0);
+            let k = 1.0 / js::tan(core::f64::consts::PI / 3.0);
             let tip = p;
             let s_top = [tip[0] - h1 * k, tip[1] + h1];
             let l_top = [tip[0] + h2 * k, tip[1] + h2];
@@ -759,7 +760,7 @@ pub fn annotation_geometry(a: &Value, anchor: [f64; 2]) -> Result<Geometry, Stri
             }
             if process == "noRemoval" {
                 let rc = h1 / 3.0;
-                poly(&circle_pts([tip[0], tip[1] + 2.0 * rc], rc, 32, 0.0, 2.0 * std::f64::consts::PI), &mut frame);
+                poly(&circle_pts([tip[0], tip[1] + 2.0 * rc], rc, 32, 0.0, 2.0 * core::f64::consts::PI), &mut frame);
                 g.circle = Some(([tip[0], tip[1] + 2.0 * rc], rc));
             }
             let ra_text = format!("Ra {}", num4(jv::n(a, "ra")));

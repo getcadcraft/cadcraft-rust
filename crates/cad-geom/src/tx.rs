@@ -1,11 +1,13 @@
 //! geom.js, part 3: entities through transforms (MOVE, COPY, ROTATE, SCALE, MIRROR), grips.
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::entity::{Entity, Geo, Obj, Vertex, num};
 use cc_cad::js;
 use cc_geom::P2;
 use serde_json::Value;
 
+use crate::dims::{angular_sweep, dim_line_points, dim_text_point};
 use crate::geom::*;
 use crate::leader::leader_style;
 
@@ -46,7 +48,7 @@ pub fn tx_entity_sim(e: &Entity, m: &M, sim: &Sim) -> Entity {
             let mut a0 = (s.y - c.y).jatan2(s.x - c.x);
             let mut a1 = (t.y - c.y).jatan2(t.x - c.x);
             if sim.flip {
-                std::mem::swap(&mut a0, &mut a1);
+                core::mem::swap(&mut a0, &mut a1);
             }
             (a.cx, a.cy, a.r, a.a0, a.a1) = (c.x, c.y, a.r * sim.s, norm_angle(a0), norm_angle(a1));
         }
@@ -173,7 +175,33 @@ impl Grip {
     }
 }
 
-/// Grip points of an entity (add-on grip hooks are not ported).
+/// Where a dimension's `loc` grip is drawn: away from the text for a linear, aligned and angular dimension
+/// (`dimtext-grip.js` `locShown`); None = at `loc` itself.
+fn dim_loc_shown(e: &Entity) -> Option<P2> {
+    let Geo::Dim(d) = &e.geo else { return None };
+    let k = d.kind();
+    if (k == "linear" || k == "aligned") && d.p1.is_some() && d.p2.is_some() {
+        let (_, q2) = dim_line_points(e)?;
+        return (q2.x.is_finite() && q2.y.is_finite()).then_some(q2);
+    }
+    if k == "angular" {
+        let c = d.c?;
+        d.p1?;
+        d.p2?;
+        let loc = d.loc?;
+        let r = dist(c, loc);
+        if !(r > 1e-12) {
+            return None;
+        }
+        let (s, _, sweep) = angular_sweep(d);
+        let a = s + sweep / 5.0;
+        return Some(p(c.x + r * a.jcos(), c.y + r * a.jsin()));
+    }
+    None
+}
+
+/// Grip points of an entity. A dimension's are its defining points, its `loc` drawn away from the text, and the text
+/// grip `tp` last (`dimtext-grip.js` `dimGrips`).
 pub fn grips(e: &Entity) -> Vec<Grip> {
     match &e.geo {
         Geo::Line(l) => vec![
@@ -201,7 +229,20 @@ pub fn grips(e: &Entity) -> Vec<Grip> {
         Geo::Xline(t) | Geo::Ray(t) => vec![Grip::new(p(t.x, t.y), "p")],
         Geo::Dim(d) => {
             let rd = matches!(d.kind(), "radius" | "diameter");
-            ["p1", "p2", "c", "loc"].iter().filter_map(|k| d.point(k).filter(|_| !(*k == "p2" && rd)).map(|q| Grip::new(q, k))).collect()
+            let mut out: Vec<Grip> = ["p1", "p2", "c", "loc"]
+                .iter()
+                .filter_map(|k| {
+                    d.point(k)
+                        .filter(|_| !(*k == "p2" && rd))
+                        .map(|q| Grip::new(if *k == "loc" { dim_loc_shown(e).unwrap_or(q) } else { q }, k))
+                })
+                .collect();
+            if d.kind.is_some()
+                && let Some(tp) = dim_text_point(e)
+            {
+                out.push(Grip::new(tp, "tp"));
+            }
+            out
         }
         Geo::Viewport(v) => {
             let mut out = vec![Grip::new(p(v.x, v.y), "c")];
@@ -224,6 +265,15 @@ fn key_index(key: &str) -> Option<usize> {
 
 /// e with grip `key` moved to `to`.
 pub fn grip_move(e: &Entity, key: &str, to: P2) -> Entity {
+    // the text grip: the text goes there, the lines and arcs stay whole (`dimtext-grip.js` `dimGripMove`)
+    if key == "tp" && matches!(e.geo, Geo::Dim(_)) {
+        let mut o = e.clone();
+        o.extra.insert("tp".into(), cc_cad::pt(to));
+        if let Geo::Dim(d) = &mut o.geo {
+            d.block = None;
+        }
+        return o;
+    }
     let mut o = e.clone();
     match &mut o.geo {
         Geo::Line(l) => match key {
@@ -315,4 +365,66 @@ pub fn grip_move(e: &Entity, key: &str, to: P2) -> Entity {
         Geo::Hatch(_) | Geo::Other => {}
     }
     o
+}
+
+#[cfg(test)]
+mod grip_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn linear() -> Entity {
+        Entity::from_value(&json!({
+            "type": "dim", "layer": "0", "kind": "linear",
+            "p1": {"x": 0, "y": 0}, "p2": {"x": 100, "y": 0}, "loc": {"x": 50, "y": 20}, "rot": 0, "text": ""
+        }))
+    }
+
+    #[test]
+    fn a_dimension_shows_its_points_the_loc_away_from_the_text_and_the_text_grip() {
+        let e = linear();
+        let gs = grips(&e);
+        let keys: Vec<&str> = gs.iter().map(|g| g.key.as_str()).collect();
+        assert_eq!(keys, ["p1", "p2", "loc", "tp"]);
+        // the loc grip is drawn at the end of the dimension line, where it cannot hide the text grip
+        let loc = gs.iter().find(|g| g.key == "loc").unwrap();
+        assert!((loc.x - 100.0).abs() < 1e-12 && (loc.y - 20.0).abs() < 1e-12);
+        // the text grip sits on the text
+        let tp = gs.iter().find(|g| g.key == "tp").unwrap();
+        let text = crate::dims::dim_text_point(&e).unwrap();
+        assert!((tp.x - text.x).abs() < 1e-12 && (tp.y - text.y).abs() < 1e-12);
+    }
+
+    #[test]
+    fn dragging_the_text_grip_stores_tp_and_leaves_the_points_alone() {
+        let e = linear();
+        let moved = grip_move(&e, "tp", p(10.0, 30.0));
+        let (x1, y1) = match &moved.geo {
+            Geo::Dim(d) => (d.p1.unwrap().x, d.p1.unwrap().y),
+            _ => (f64::NAN, f64::NAN),
+        };
+        assert!((x1 - 0.0).abs() < 1e-12 && (y1 - 0.0).abs() < 1e-12);
+        let tp = crate::dims::has_text_point(&moved).expect("tp");
+        assert!((tp.x - 10.0).abs() < 1e-12 && (tp.y - 30.0).abs() < 1e-12);
+        let text = crate::dims::dim_text_point(&moved).unwrap();
+        assert!((text.x - 10.0).abs() < 1e-12 && (text.y - 30.0).abs() < 1e-12);
+        // moving a defining point still moves the geometry (geom.js's own keys)
+        let moved = grip_move(&e, "p1", p(-5.0, 0.0));
+        if let Geo::Dim(d) = &moved.geo {
+            assert!((d.p1.unwrap().x + 5.0).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn an_angular_dimensions_loc_grip_is_a_fifth_of_the_way_along_its_arc() {
+        let e = Entity::from_value(&json!({
+            "type": "dim", "layer": "0", "kind": "angular",
+            "c": {"x": 0, "y": 0}, "p1": {"x": 10, "y": 0}, "p2": {"x": 0, "y": 10}, "loc": {"x": 5, "y": 5}, "text": ""
+        }));
+        let gs = grips(&e);
+        let loc = gs.iter().find(|g| g.key == "loc").unwrap();
+        let r = (50.0f64).sqrt();
+        let a = core::f64::consts::PI / 10.0;
+        assert!((loc.x - r * a.cos()).abs() < 1e-9, "{}", loc.x);
+        assert!((loc.y - r * a.sin()).abs() < 1e-9, "{}", loc.y);
+    }
 }

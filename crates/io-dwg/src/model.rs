@@ -1,5 +1,6 @@
 //! Model helpers (port of lib/dwg/model.js, read side): lineweights, the ACI palette, transparency, an empty model.
 
+#[allow(unused_imports)]
 use crate::obj;
 use crate::value::{Obj, V};
 

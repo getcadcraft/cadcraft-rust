@@ -2,6 +2,7 @@
 //! reference, through resolvers each kernel supplies. Every mode fails with a plain message when its references do
 //! not fit (parallel planes for an intersection, three points on a line, …); nothing is guessed.
 
+#[allow(unused_imports)]
 use crate::i18n::t as tr;
 use crate::js;
 use crate::jv;
@@ -214,7 +215,7 @@ pub fn ref_feature(f: &Value, r: &dyn Resolve) -> Result<Ref, String> {
             }
             let n0 = v::norm(perp);
             let ang = jv::as_num(f.get("angle")).unwrap_or(f64::NAN);
-            let n = rotate(n0, u, ang * std::f64::consts::PI / 180.0);
+            let n = rotate(n0, u, ang * core::f64::consts::PI / 180.0);
             Ok(plane_of(flip(n), ao, Some(ao)))
         }
         "3pt" => {

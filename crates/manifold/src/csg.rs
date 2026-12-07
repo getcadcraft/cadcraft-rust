@@ -16,8 +16,9 @@
 //! box tests read the pending matrix without applying it. Matrices compose as `m * Mat4(t)`, multiplying through the
 //! zeros, so the same chain of calls gives the same floats.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
-use std::sync::{Arc, Mutex, PoisonError};
+#[allow(unused_imports)]
+use std::sync::Arc;
+use std::sync::Mutex;
 
 use crate::boolean3::Boolean3;
 use crate::imp::{Impl, K_PRECISION, mesh_id_counter};
@@ -27,7 +28,7 @@ use crate::util::{Fault, Get, GetMut, R, ix, std_max, std_min};
 use crate::{Mesh, OpType, Status};
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// `CsgLeafNode`: a mesh and the transform still to be applied to it.

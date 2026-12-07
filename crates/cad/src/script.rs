@@ -13,6 +13,7 @@
 //! `{setLayerState: {list, current}}` · `{setLayer: [name, patch, current]}` · `{fail: message}` (throws: the change
 //! rolls back). `space`: 'model', a layout name, or absent = the open space.
 
+#[allow(unused_imports)]
 use serde_json::{Value, json};
 
 use crate::doc::{Block, Doc, DocError, LayerState, Layout, MODEL, SpaceId, View};

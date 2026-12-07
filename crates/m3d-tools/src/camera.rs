@@ -2,6 +2,7 @@
 //! through the same matrices that draw. Screen pixels from the top-left. `Math.sin` / `Math.cos` are V8's (fdlibm,
 //! `cc_m3d::jsmath`); tan / atan2 / acos are `libm`'s (FreeBSD msun, as V8).
 
+#[allow(unused_imports)]
 use cc_m3d::jsmath::{fd_cos, fd_sin};
 use cc_m3d::vec::{M4, P3, Plane, add, cross, dist, dot, len, mmul, mul, norm, ray_plane, sub};
 
@@ -65,7 +66,7 @@ impl Default for Camera {
 
 /// `Math.tan((fov * Math.PI) / 360)`.
 fn half_tan(fov: f64) -> f64 {
-    libm::tan((fov * std::f64::consts::PI) / 360.0)
+    libm::tan((fov * core::f64::consts::PI) / 360.0)
 }
 
 impl Camera {
@@ -196,7 +197,7 @@ impl Camera {
         let r = len(off);
         let yaw = libm::atan2(off[1], off[0]) - dx * 0.008;
         let mut pitch = libm::acos(jmax(-1.0, jmin(1.0, off[2] / r))) - dy * 0.008;
-        pitch = jmax(0.001, jmin(std::f64::consts::PI - 0.001, pitch));
+        pitch = jmax(0.001, jmin(core::f64::consts::PI - 0.001, pitch));
         self.eye = add(self.target, [r * fd_sin(pitch) * fd_cos(yaw), r * fd_sin(pitch) * fd_sin(yaw), r * fd_cos(pitch)]);
     }
     pub fn pan(&mut self, dx: f64, dy: f64) {
@@ -244,7 +245,7 @@ impl Camera {
         let d = norm(dir.unwrap_or_else(|| sub(self.eye, self.target)));
         let c = bb.map_or([0.0, 0.0, 0.0], |b| mul(add(b.min, b.max), 0.5));
         let r = bb.map_or(5.0, |b| jmax(dist(b.min, b.max) / 2.0, 0.01));
-        let fov_min = jmin(self.fov, self.fov * self.aspect()) * std::f64::consts::PI / 360.0;
+        let fov_min = jmin(self.fov, self.fov * self.aspect()) * core::f64::consts::PI / 360.0;
         let dd = (r / fd_sin(fov_min)) * 1.08;
         self.target = c;
         self.eye = add(c, mul(d, dd));

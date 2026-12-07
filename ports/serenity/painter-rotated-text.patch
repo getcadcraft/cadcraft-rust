@@ -1,0 +1,262 @@
+diff --git a/Tests/LibGfx/TestPainter.cpp b/Tests/LibGfx/TestPainter.cpp
+index 6d396368..b0d330f8 100644
+--- a/Tests/LibGfx/TestPainter.cpp
++++ b/Tests/LibGfx/TestPainter.cpp
+@@ -7,6 +7,7 @@
+ #include <LibTest/TestCase.h>
+ 
+ #include <LibGfx/EdgeFlagPathRasterizer.h>
++#include <LibGfx/Font/BitmapFont.h>
+ #include <LibGfx/PaintStyle.h>
+ #include <LibGfx/Painter.h>
+ 
+@@ -120,3 +121,81 @@ TEST_CASE(aliased_fill)
+ 
+     EXPECT_EQ(failed_test_count, 0);
+ }
++
++// Rotated text: the glyph masks are the ones the painter already draws, placed on a turned pen. These pin the two
++// things that are easy to get wrong - which way the turn goes, and that no rotation is exactly the old drawing.
++
++// A font the test builds itself: eight by eight glyphs, and 'H' is a bar across its top row, so where the ink lands
++// says which way the glyph was turned without depending on any font the machine has.
++static Gfx::Font const& rotated_test_font()
++{
++    static RefPtr<Gfx::BitmapFont> font;
++    if (!font) {
++        auto created = Gfx::BitmapFont::create(8, 8, false, 256).release_value();
++        created->set_glyph_width('H', 8);
++        auto rows = created->rows();
++        auto const glyph_bytes = Gfx::GlyphBitmap::bytes_per_row() * 8;
++        auto* glyph = rows.offset_pointer(static_cast<size_t>('H') * glyph_bytes);
++        for (size_t x = 0; x < 8; ++x)
++            glyph[x / 8] |= static_cast<u8>(1u << (x % 8));
++        font = created;
++    }
++    return *font;
++}
++
++TEST_CASE(rotated_text_turns_clockwise_in_screen_space)
++{
++    auto bitmap = TRY_OR_FAIL(Gfx::Bitmap::create(Gfx::BitmapFormat::BGRA8888, { 64, 64 }));
++    Gfx::Painter painter(*bitmap);
++    auto const& font = rotated_test_font();
++
++    // straight: the bar lies along the top row of the text box, to the right of the origin
++    painter.fill_rect(bitmap->rect(), Gfx::Color::White);
++    painter.draw_text(Gfx::IntRect { 8, 8, 40, 20 }, "H"sv, font, Gfx::TextAlignment::TopLeft, Gfx::Color::Black);
++    auto unrotated_right = 0;
++    auto unrotated_below = 0;
++    for (int y = 0; y < 64; ++y) {
++        for (int x = 0; x < 64; ++x) {
++            if (bitmap->get_pixel(x, y) == Gfx::Color::White)
++                continue;
++            if (x > 8)
++                ++unrotated_right;
++            if (y > 8)
++                ++unrotated_below;
++        }
++    }
++    EXPECT(unrotated_right > 0);
++    EXPECT(unrotated_below == 0);
++
++    // a quarter turn about the origin: the same bar now runs down, to the left of nothing and below the origin
++    painter.fill_rect(bitmap->rect(), Gfx::Color::White);
++    painter.draw_text(Gfx::FloatRect { 8, 8, 40, 20 }, "H"sv, font, Gfx::TextAlignment::TopLeft, Gfx::Color::Black, Gfx::TextElision::None, Gfx::TextWrapping::DontWrap, AK::Pi<float> / 2.0f);
++    auto rotated_right = 0;
++    auto rotated_below = 0;
++    for (int y = 0; y < 64; ++y) {
++        for (int x = 0; x < 64; ++x) {
++            if (bitmap->get_pixel(x, y) == Gfx::Color::White)
++                continue;
++            if (x > 8)
++                ++rotated_right;
++            if (y > 8)
++                ++rotated_below;
++        }
++    }
++    EXPECT(rotated_below > 0);
++    EXPECT(rotated_right == 0);
++}
++
++TEST_CASE(a_zero_rotation_draws_the_same_pixels)
++{
++    auto plain = TRY_OR_FAIL(Gfx::Bitmap::create(Gfx::BitmapFormat::BGRA8888, { 64, 64 }));
++    auto zero = TRY_OR_FAIL(Gfx::Bitmap::create(Gfx::BitmapFormat::BGRA8888, { 64, 64 }));
++    Gfx::Painter plain_painter(*plain);
++    Gfx::Painter zero_painter(*zero);
++    plain_painter.fill_rect(plain->rect(), Gfx::Color::White);
++    zero_painter.fill_rect(zero->rect(), Gfx::Color::White);
++    auto const& font = rotated_test_font();
++    plain_painter.draw_text(Gfx::IntRect { 4, 4, 56, 20 }, "H"sv, font, Gfx::TextAlignment::TopLeft, Gfx::Color::Black);
++    zero_painter.draw_text(Gfx::FloatRect { 4, 4, 56, 20 }, "H"sv, font, Gfx::TextAlignment::TopLeft, Gfx::Color::Black, Gfx::TextElision::None, Gfx::TextWrapping::DontWrap, 0.0f);
++    EXPECT(plain->visually_equals(*zero));
++}
+diff --git a/Userland/Libraries/LibGfx/Painter.cpp b/Userland/Libraries/LibGfx/Painter.cpp
+index 3ac47e88..a37cecab 100644
+--- a/Userland/Libraries/LibGfx/Painter.cpp
++++ b/Userland/Libraries/LibGfx/Painter.cpp
+@@ -1416,6 +1416,76 @@ void Painter::draw_emoji(IntPoint point, Gfx::Bitmap const& emoji, Font const& f
+     draw_scaled_bitmap(dst_rect, emoji, emoji.rect());
+ }
+ 
++void Painter::draw_glyph_rotated(FloatPoint baseline_start, u32 code_point, Font const& font, Color color, float rotation_radians)
++{
++    // No rotation is the glyph this painter already knows how to place, subpixel snapping included.
++    if (rotation_radians == 0.0f) {
++        draw_glyph(baseline_start, code_point, font, color);
++        return;
++    }
++
++    auto maybe_glyph = font.glyph(code_point, {});
++    if (!maybe_glyph.has_value())
++        return;
++    auto glyph = maybe_glyph.release_value();
++
++    // The glyph is a mask whose top left sits at (left bearing, 0) from the origin the text laid out for it - that is
++    // where `draw_glyph` blits it, for both a monochrome GlyphBitmap and an alpha Bitmap. Turning it is a mapping from
++    // the mask's own grid to the destination: walk the box the rotated quad covers and use the inverse rotation to read
++    // the mask pixel that lands there. Nearest neighbour, because the mask is coverage and the destination is a screen.
++    auto const width = glyph.is_glyph_bitmap() ? glyph.glyph_bitmap().width() : (glyph.bitmap() ? glyph.bitmap()->width() : 0);
++    auto const height = glyph.is_glyph_bitmap() ? glyph.glyph_bitmap().height() : (glyph.bitmap() ? glyph.bitmap()->height() : 0);
++    if (width <= 0 || height <= 0)
++        return;
++
++    auto const left = glyph.left_bearing();
++    auto const sin_theta = AK::sin(rotation_radians);
++    auto const cos_theta = AK::cos(rotation_radians);
++    auto rotate = [&](float x, float y) -> FloatPoint {
++        return { x * cos_theta - y * sin_theta, x * sin_theta + y * cos_theta };
++    };
++
++    // the destination box: the rotated corners of the mask's own rectangle
++    auto const c0 = rotate(left, 0.0f);
++    auto const c1 = rotate(left + width, 0.0f);
++    auto const c2 = rotate(left, height);
++    auto const c3 = rotate(left + width, height);
++    auto min_x = min(min(c0.x(), c1.x()), min(c2.x(), c3.x()));
++    auto max_x = max(max(c0.x(), c1.x()), max(c2.x(), c3.x()));
++    auto min_y = min(min(c0.y(), c1.y()), min(c2.y(), c3.y()));
++    auto max_y = max(max(c0.y(), c1.y()), max(c2.y(), c3.y()));
++
++    auto coverage_at = [&](int x, int y) -> u8 {
++        if (x < 0 || y < 0 || x >= width || y >= height)
++            return 0;
++        if (glyph.is_glyph_bitmap())
++            return glyph.glyph_bitmap().bit_at(x, y) ? 255 : 0;
++        auto const& bitmap = glyph.bitmap();
++        if (!bitmap)
++            return 0;
++        return bitmap->get_pixel(x, y).alpha();
++    };
++
++    auto const clip = clip_rect();
++    for (int y = floorf(baseline_start.y() + min_y); y <= ceilf(baseline_start.y() + max_y); ++y) {
++        for (int x = floorf(baseline_start.x() + min_x); x <= ceilf(baseline_start.x() + max_x); ++x) {
++            auto const dx = static_cast<float>(x) + 0.5f - baseline_start.x();
++            auto const dy = static_cast<float>(y) + 0.5f - baseline_start.y();
++            // inverse rotation, back into the mask's own coordinates
++            auto const local_x = dx * cos_theta + dy * sin_theta;
++            auto const local_y = -dx * sin_theta + dy * cos_theta;
++            auto const coverage = coverage_at(static_cast<int>(floorf(local_x - left)), static_cast<int>(floorf(local_y)));
++            if (coverage == 0)
++                continue;
++            IntPoint point { x, y };
++            if (!clip.contains(point))
++                continue;
++            auto alpha = static_cast<u8>(static_cast<int>(color.alpha()) * coverage / 255);
++            set_physical_pixel(to_physical(point), color.with_alpha(alpha), true);
++        }
++    }
++}
++
+ void Painter::draw_glyph_or_emoji(FloatPoint point, u32 code_point, Font const& font, Color color)
+ {
+     StringBuilder builder;
+@@ -1738,6 +1808,61 @@ void Painter::draw_text(FloatRect const& rect, Utf32View const& text, TextAlignm
+     draw_text(rect, text, font(), alignment, color, elision, wrapping);
+ }
+ 
++void Painter::draw_text(FloatRect const& rect, StringView raw_text, Font const& font, TextAlignment alignment, Color color, TextElision elision, TextWrapping wrapping, float rotation_radians)
++{
++    if (rotation_radians == 0.0f) {
++        draw_text(rect, raw_text, font, alignment, color, elision, wrapping);
++        return;
++    }
++
++    // The anchor is the point the alignment names, so centre-aligned text turns about its own centre and top-left
++    // text about its top left - the behaviour a caller rotating a label expects, without having to know the metrics.
++    auto anchor_x = rect.x();
++    auto anchor_y = rect.y();
++    switch (alignment) {
++    case TextAlignment::Center:
++    case TextAlignment::TopCenter:
++        anchor_x = rect.center().x();
++        break;
++    case TextAlignment::CenterRight:
++    case TextAlignment::TopRight:
++    case TextAlignment::BottomRight:
++        anchor_x = rect.right();
++        break;
++    default:
++        break;
++    }
++    switch (alignment) {
++    case TextAlignment::Center:
++    case TextAlignment::CenterLeft:
++    case TextAlignment::CenterRight:
++        anchor_y = rect.center().y();
++        break;
++    case TextAlignment::BottomCenter:
++    case TextAlignment::BottomLeft:
++    case TextAlignment::BottomRight:
++        anchor_y = rect.bottom();
++        break;
++    default:
++        break;
++    }
++    FloatPoint const anchor { anchor_x, anchor_y };
++
++    auto const sin_theta = AK::sin(rotation_radians);
++    auto const cos_theta = AK::cos(rotation_radians);
++    Utf8View text { raw_text };
++    do_draw_text(rect, text, font, alignment, elision, wrapping, [&](FloatRect const& glyph_rect, Utf8CodePointIterator& it) {
++        if (it.done())
++            return;
++        // Read the code point and leave the iterator alone: `draw_text_line` advances it once when this returns.
++        // Advancing here as well skipped every second glyph.
++        auto const code_point = *it;
++        auto const offset = glyph_rect.location() - anchor;
++        auto const rotated = anchor + FloatPoint { offset.x() * cos_theta - offset.y() * sin_theta, offset.x() * sin_theta + offset.y() * cos_theta };
++        draw_glyph_rotated(rotated, code_point, font, color, rotation_radians);
++    });
++}
++
+ void Painter::draw_text(FloatRect const& rect, StringView raw_text, Font const& font, TextAlignment alignment, Color color, TextElision elision, TextWrapping wrapping)
+ {
+     Utf8View text { raw_text };
+diff --git a/Userland/Libraries/LibGfx/Painter.h b/Userland/Libraries/LibGfx/Painter.h
+index 1966d823..dea97b8e 100644
+--- a/Userland/Libraries/LibGfx/Painter.h
++++ b/Userland/Libraries/LibGfx/Painter.h
+@@ -93,6 +93,10 @@ public:
+     void blit_disabled(IntPoint, Gfx::Bitmap const&, IntRect const&, Palette const&);
+     void blit_tiled(IntRect const&, Gfx::Bitmap const&, IntRect const& src_rect);
+     void draw_text(FloatRect const&, StringView, Font const&, TextAlignment = TextAlignment::TopLeft, Color = Color::Black, TextElision = TextElision::None, TextWrapping = TextWrapping::DontWrap);
++    /// The same text, laid out the same way, with every glyph rotated about `rect`'s alignment point. The line is not
++    /// re-laid out, so a turned label keeps the width it would have had straight - which is what a caller rotating a
++    /// whole drawing's text wants.
++    void draw_text(FloatRect const&, StringView, Font const&, TextAlignment, Color, TextElision, TextWrapping, float rotation_radians);
+     void draw_text(FloatRect const&, StringView, TextAlignment = TextAlignment::TopLeft, Color = Color::Black, TextElision = TextElision::None, TextWrapping = TextWrapping::DontWrap);
+     void draw_text(FloatRect const&, Utf32View const&, Font const&, TextAlignment = TextAlignment::TopLeft, Color = Color::Black, TextElision = TextElision::None, TextWrapping = TextWrapping::DontWrap);
+     void draw_text(FloatRect const&, Utf32View const&, TextAlignment = TextAlignment::TopLeft, Color = Color::Black, TextElision = TextElision::None, TextWrapping = TextWrapping::DontWrap);
+@@ -109,6 +113,9 @@ public:
+     void draw_ui_text(Gfx::IntRect const&, StringView, Gfx::Font const&, TextAlignment, Gfx::Color);
+     void draw_glyph(IntPoint, u32, Color);
+     void draw_glyph(IntPoint, u32, Font const&, Color);
++    /// Draw one glyph rotated by `rotation_radians` (counter-clockwise in screen space) about the origin the text
++    /// laid out for it.
++    void draw_glyph_rotated(FloatPoint baseline_start, u32, Font const&, Color, float rotation_radians);
+     void draw_emoji(IntPoint, Gfx::Bitmap const&, Font const&);
+     void draw_glyph_or_emoji(IntPoint, u32, Font const&, Color);
+     void draw_glyph_or_emoji(IntPoint, Utf8CodePointIterator&, Font const&, Color);

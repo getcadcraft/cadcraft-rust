@@ -28,8 +28,15 @@
 // flat [x, y, x, y, …] loops read pairwise, as the JS loops do
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
+#[allow(unused_imports)]
+pub mod blockmatch;
+pub mod blockparams;
 pub mod corners;
+pub mod decimalcomma;
+pub mod dimbreak;
+pub mod dimjog;
 pub mod dims;
+pub mod dimspace;
 pub mod dimstyle;
 pub mod display;
 pub mod edit;

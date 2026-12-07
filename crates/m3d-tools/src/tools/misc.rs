@@ -1,6 +1,7 @@
 //! The other tools: Curve (smooth curves, with point editing), Sculpt (terrain), drawing Axes, Section planes, the
 //! camera tools (Orbit, Pan, Zoom), Pick (groups for the app), Place (a component), Light (a lamp) and Paste.
 
+#[allow(unused_imports)]
 use cc_m3d::Error;
 use cc_m3d::def::face_normal;
 use cc_m3d::model::place;
@@ -423,7 +424,7 @@ impl SculptTool {
             if d >= rr || not_tri.has(v) || !tri.has(v) {
                 continue;
             }
-            out.push(Brush { v, w: 0.5 * (1.0 + cc_m3d::jsmath::fd_cos((std::f64::consts::PI * d) / rr)), z: q[2] });
+            out.push(Brush { v, w: 0.5 * (1.0 + cc_m3d::jsmath::fd_cos((core::f64::consts::PI * d) / rr)), z: q[2] });
         }
         out
     }

@@ -3,6 +3,7 @@
 //! `Math.max`, `String.prototype.trim` / `slice` (UTF-16 units), the file readers' control-character cleaning.
 //! Everything here wraps cc-cad's and cc-m3d's helpers (the same functions the other ports use).
 
+#[allow(unused_imports)]
 pub use cc_m3d::jsmath::JsMath;
 
 /// `String(x)` for a number (ECMAScript Number::toString, V8's even digit on 17-digit ties).
@@ -265,7 +266,7 @@ pub fn drop_final_dot(s: &str) -> String {
     s.strip_suffix('.').unwrap_or(s).to_string()
 }
 /// JS `a.localeCompare(b)` is not needed; a plain `<` on strings compares UTF-16 units.
-pub fn cmp16(a: &str, b: &str) -> std::cmp::Ordering {
+pub fn cmp16(a: &str, b: &str) -> core::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 

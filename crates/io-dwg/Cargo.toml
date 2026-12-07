@@ -19,10 +19,10 @@ workspace = true
 cc-geom.workspace = true
 cc-cad-geom.workspace = true
 cc-drawing.workspace = true
-serde_json.workspace = true
-thiserror.workspace = true
-encoding_rs = "0.8"
-web-time = "1"
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }
+cc-platform.workspace = true
+thiserror = { version = "2", default-features = false }
+encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "serenity")))'.dependencies]
 rayon = "1"

@@ -8,6 +8,7 @@
 //! An object of a known type whose geometry fields are missing or not numbers is kept as [`Geo::Other`] (all its keys
 //! in `extra`): the geometry treats it like an unknown type (no primitives) where the JS would compute with NaN.
 
+#[allow(unused_imports)]
 use cc_geom::P2;
 use serde_json::{Map, Number, Value};
 
@@ -77,7 +78,7 @@ impl Extra {
         std::sync::Arc::ptr_eq(&a.0, &b.0)
     }
 }
-impl std::ops::Deref for Extra {
+impl core::ops::Deref for Extra {
     type Target = Obj;
     fn deref(&self) -> &Obj {
         &self.0
@@ -88,8 +89,8 @@ impl From<Obj> for Extra {
         Extra(std::sync::Arc::new(m))
     }
 }
-impl std::fmt::Debug for Extra {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Extra {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         self.0.fmt(f)
     }
 }
@@ -123,13 +124,13 @@ impl Ents {
         std::sync::Arc::ptr_eq(&a.0, &b.0)
     }
 }
-impl std::ops::Deref for Ents {
+impl core::ops::Deref for Ents {
     type Target = Vec<Entity>;
     fn deref(&self) -> &Vec<Entity> {
         &self.0
     }
 }
-impl std::ops::DerefMut for Ents {
+impl core::ops::DerefMut for Ents {
     fn deref_mut(&mut self) -> &mut Vec<Entity> {
         self.make_mut()
     }
@@ -144,21 +145,21 @@ impl FromIterator<Entity> for Ents {
         Ents(std::sync::Arc::new(it.into_iter().collect()))
     }
 }
-impl std::fmt::Debug for Ents {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Ents {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         self.0.fmt(f)
     }
 }
 impl<'a> IntoIterator for &'a Ents {
     type Item = &'a Entity;
-    type IntoIter = std::slice::Iter<'a, Entity>;
+    type IntoIter = core::slice::Iter<'a, Entity>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()
     }
 }
 impl<'a> IntoIterator for &'a mut Ents {
     type Item = &'a mut Entity;
-    type IntoIter = std::slice::IterMut<'a, Entity>;
+    type IntoIter = core::slice::IterMut<'a, Entity>;
     fn into_iter(self) -> Self::IntoIter {
         self.make_mut().iter_mut()
     }
@@ -342,6 +343,8 @@ pub struct Insert {
     pub rot: Option<f64>,
     pub attrs: Option<Obj>,
     pub attloc: Option<Obj>,
+    /// a reference of a parametric block: its own values and visibility choices (`insert.bp`)
+    pub bp: Option<crate::blockparams::RefBp>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hatch {
@@ -595,6 +598,7 @@ fn parse_geo(typ: &str, m: &mut Obj) -> Option<Geo> {
             rot: take_f(m, "rot"),
             attrs: take_o(m, "attrs"),
             attloc: take_o(m, "attloc"),
+            bp: m.remove("bp").and_then(|v| crate::blockparams::clean_ref(&v, None)),
         }),
         "hatch" => {
             let loops = m
@@ -728,6 +732,9 @@ impl Geo {
                 }
                 if let Some(a) = &i.attloc {
                     m.object("attloc", a);
+                }
+                if let Some(b) = &i.bp {
+                    m.object("bp", &crate::blockparams::ref_obj(b));
                 }
             }
             Geo::Hatch(h) => {

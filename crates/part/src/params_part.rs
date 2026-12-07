@@ -6,6 +6,7 @@
 //! The field table is static here (the JS registers fields at module load: params-part.js, bodies.js, sheetmetal.js,
 //! rib.js, threads.js); the order of the fields of one type is the JS registration order.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
@@ -311,7 +312,7 @@ impl Adapter for PartAdapter {
         set_target(doc, tg, v);
     }
     fn after_apply(&mut self, doc: &mut Value, changed: &[String]) -> Vec<Problem> {
-        let j = std::mem::take(&mut self.journal);
+        let j = core::mem::take(&mut self.journal);
         let mut errors = Vec::new();
         let mut by_sketch: Vec<(usize, Vec<String>)> = Vec::new();
         for key in changed {
@@ -342,7 +343,7 @@ impl Adapter for PartAdapter {
                 if let (Some(ci), Some(old)) = (idx, old) {
                     let (dl, cur) = {
                         let c = sketch::constraints(sk).get(ci).unwrap_or(&Value::Null);
-                        let di = dims_of(sk).iter().position(|d| std::ptr::eq(*d, c)).map_or(0, |d| d.saturating_add(1));
+                        let di = dims_of(sk).iter().position(|d| core::ptr::eq(*d, c)).map_or(0, |d| d.saturating_add(1));
                         (format!("{fname} D{di}"), jv::n(c, "value"))
                     };
                     names.push(format!("{dl} = {}", js::num_str(js::prec_num(cur, 12))));

@@ -194,6 +194,8 @@ pub struct Rec {
     pub aspect: f64,
     pub tw: f64,
     pub sheet: Option<String>,
+    /// the CADCRAFT `SHEETVIEW:` strings for the first record (each sheet's view)
+    pub view_xd: Vec<String>,
 }
 
 fn num0(x: Ov) -> f64 {
@@ -221,6 +223,7 @@ pub fn vport_records(vports: Ov, fallback: Option<(f64, f64, f64)>, twist: f64) 
             aspect: SCREEN_ASPECT,
             tw: if twist.is_finite() { twist } else { 0.0 },
             sheet: None,
+            view_xd: Vec::new(),
         }];
     };
     let layout = jsv::s(v.get("layout")).unwrap_or("single");
@@ -252,6 +255,7 @@ pub fn vport_records(vports: Ov, fallback: Option<(f64, f64, f64)>, twist: f64) 
                 aspect: ((c[2] - c[0]) / (c[3] - c[1])) * SCREEN_ASPECT,
                 tw: model.map_or(0.0, |p| num0(jsv::get(Some(p), "tw"))),
                 sheet,
+                view_xd: Vec::new(),
             }
         })
         .collect();
@@ -262,4 +266,20 @@ pub fn vport_records(vports: Ov, fallback: Option<(f64, f64, f64)>, twist: f64) 
     }
     out.extend(recs.iter().enumerate().filter(|(i, _)| *i != a).map(|(_, r)| r.clone()));
     out
+}
+
+/// [`vport_records`] with the saved sheets' views on the first record (0.12.1 ORS2.13).
+pub fn vport_records_with(
+    vports: Ov,
+    fallback: Option<(f64, f64, f64)>,
+    twist: f64,
+    view: Option<&crate::viewstate::ViewState>,
+) -> Vec<Rec> {
+    let mut recs = vport_records(vports, fallback, twist);
+    if let Some(v) = view.filter(|v| v.h > 0.0)
+        && let Some(first) = recs.first_mut()
+    {
+        first.view_xd = crate::viewstate::sheet_view_items(v);
+    }
+    recs
 }

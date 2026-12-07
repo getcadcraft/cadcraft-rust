@@ -1456,6 +1456,8 @@ fn dim_defs(c: &PCtx) -> Vec<Def> {
     v.push(s("gap", "text", "len", "gap", false, has_kind).min(0.0));
     v.push(s("tad", "text", "choice", "tad", true, has_kind).choices(ints(&[0, 1, 2, 4], "props.tad.")));
     v.push(s("just", "text", "choice", "just", true, |e| has_kind(e) && not_ang(e)).choices(ints(&[0, 1, 2], "props.djust.")));
+    // 0.12.1 ORS4/owner 2026-11-21: where an angle dimension's text sits (on the arc, outside or inside)
+    v.push(s("atxt", "text", "choice", "atxt", true, is_ang).choices(ints(&[0, 1, 2], "props.atxt.")).title("props.dim.atxt.title"));
     v.push(s("tih", "text", "bool", "tih", false, has_kind));
     v.push(
         Def::new("dim.trot", "text", "ang", Box::new(|e, _| nv(deg(js::or(Some(n_of(e, "trot")), 0.0)))))

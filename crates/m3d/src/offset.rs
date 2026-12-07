@@ -1,5 +1,6 @@
 //! Offset (0.4 M4): a face's loops, or a chain of edges, moved sideways in their plane by a distance.
 
+#[allow(unused_imports)]
 use crate::def::*;
 use crate::error::{Error, Res, msg};
 use crate::js;
@@ -237,7 +238,7 @@ pub fn offset_chain_pts(def: &Def, eids: &[f64], d: f64, n: P3) -> Res<ChainOffs
     }
     let flat: Vec<P2> = p3.iter().map(|p| to2(&fr, *p)).collect();
     let q = offset2(&flat, d, closed);
-    let Some(q) = q.filter(|q| !(closed && loops_cross(std::slice::from_ref(q)))) else {
+    let Some(q) = q.filter(|q| !(closed && loops_cross(core::slice::from_ref(q)))) else {
         return Err(msg("m3d.model.that_is_further_than_these_edges"));
     };
     Ok(ChainOffset { pts: q.iter().map(|&[x, y]| add(add(mul(fr.u, x), mul(fr.v, y)), mul(fr.n, h))).collect(), closed, chain })

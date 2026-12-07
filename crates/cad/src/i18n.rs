@@ -3,6 +3,7 @@
 //! (`{{` → `{`, `}}` → `}`, an unknown or null fill stays as written).
 
 /// A catalog lookup: the string of a key, if the catalog has it.
+#[allow(unused_imports)]
 pub type Lookup<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// `fill(text, vars)`.
@@ -111,6 +112,8 @@ impl Catalog {
     }
 }
 
+// A short critical section: the catalog is written once at start-up and read
+// afterwards, so a spin lock is the right shape here.
 static CATALOG: std::sync::RwLock<Option<Catalog>> = std::sync::RwLock::new(None);
 
 /// The catalog the drawing's own messages use (constraint notes from `Doc::change`, the notes `Doc::load` makes):

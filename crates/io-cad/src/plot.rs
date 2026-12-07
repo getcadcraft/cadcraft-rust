@@ -25,6 +25,7 @@ use std::sync::Arc;
 use cc_cad::pictures::{PicRec, find_picture};
 
 use crate::pdfimage::{PdfImage, pdf_image};
+use crate::plotstyle::{self, AppliedPen, PlotStyleTable};
 use cc_geom::P2;
 use serde_json::{Value, json};
 
@@ -242,22 +243,41 @@ pub fn layout_sheet(doc: &Doc, layout: &cc_cad::Layout) -> Sheet {
     Sheet { w: w * k, h: h * k, views, name: layout.name.clone(), scale: None }
 }
 
-/// plot.js `modelSheet`: the model window `area` on a paper, at 1:n (`n`) or fitted (None), centred.
-pub fn model_sheet(doc: &Doc, area: &Bounds, paper: &str, portrait: bool, n: Option<f64>) -> Sheet {
-    let pp = make_paper(paper, portrait);
-    let k = unit_mm(&pp.unit).unwrap_or(1.0);
-    let (ww, hh) = (pp.w * k, pp.h * k);
+/// plot.js `modelSheet` with a page setup's own paper, its margins and the offset from the sheet's centre
+/// (`pagesetup.js` `sheetOptions`). The paper size is millimetres, already turned by its orientation.
+pub fn model_sheet_opts(doc: &Doc, area: &Bounds, o: &crate::pagesetup::SheetOptions) -> Sheet {
+    model_sheet_mm(doc, area, o.paper.w, o.paper.h, o.margins, o.offset, o.n)
+}
+
+/// `modelSheet` on a paper of `ww` × `hh` millimetres with its print margins and an offset from the centre.
+fn model_sheet_mm(
+    doc: &Doc,
+    area: &Bounds,
+    ww: f64,
+    hh: f64,
+    mg: crate::pagesetup::Margins,
+    offset: Option<(f64, f64)>,
+    n: Option<f64>,
+) -> Sheet {
     let aw = js::max(area.max_x - area.min_x, 1e-9);
     let ah = js::max(area.max_y - area.min_y, 1e-9);
-    let s_fit = js::min((ww - 2.0 * MARGIN) / aw, (hh - 2.0 * MARGIN) / ah);
+    let s_fit = js::min((ww - mg.left - mg.right) / aw, (hh - mg.bottom - mg.top) / ah);
     let s = match n {
         Some(n) if n != 0.0 && !n.is_nan() => s_of(doc, "mm", n),
         _ => s_fit,
     };
     let cx = (area.min_x + area.max_x) / 2.0;
     let cy = (area.min_y + area.max_y) / 2.0;
-    let m: M = [s, 0.0, 0.0, s, ww / 2.0 - cx * s, hh / 2.0 - cy * s];
-    let clip = vec![P2::new(MARGIN, MARGIN), P2::new(ww - MARGIN, MARGIN), P2::new(ww - MARGIN, hh - MARGIN), P2::new(MARGIN, hh - MARGIN)];
+    let (dx, dy) = offset.unwrap_or((0.0, 0.0));
+    let px = mg.left + (ww - mg.left - mg.right) / 2.0 + dx;
+    let py = mg.bottom + (hh - mg.bottom - mg.top) / 2.0 + dy;
+    let m: M = [s, 0.0, 0.0, s, px - cx * s, py - cy * s];
+    let clip = vec![
+        P2::new(mg.left, mg.bottom),
+        P2::new(ww - mg.right, mg.bottom),
+        P2::new(ww - mg.right, hh - mg.top),
+        P2::new(mg.left, hh - mg.top),
+    ];
     let nn = n_of(doc, "mm", s);
     let fixed = matches!(n, Some(n) if n != 0.0 && !n.is_nan());
     let label = if fixed {
@@ -278,6 +298,14 @@ pub fn model_sheet(doc: &Doc, area: &Bounds, paper: &str, portrait: bool, n: Opt
     }
 }
 
+/// plot.js `modelSheet`: the model window `area` on a paper, at 1:n (`n`) or fitted (None), centred.
+pub fn model_sheet(doc: &Doc, area: &Bounds, paper: &str, portrait: bool, n: Option<f64>) -> Sheet {
+    let pp = make_paper(paper, portrait);
+    let k = unit_mm(&pp.unit).unwrap_or(1.0);
+    let mg = crate::pagesetup::Margins { left: MARGIN, bottom: MARGIN, right: MARGIN, top: MARGIN };
+    model_sheet_mm(doc, area, pp.w * k, pp.h * k, mg, None, n)
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Display list
 
@@ -285,30 +313,40 @@ pub struct Fill {
     pub color: String,
     pub loops: Vec<Vec<f64>>,
     pub alpha: f64,
+    /// the drawing layer it prints on (a PDF optional-content group, ORS3.3)
+    pub layer: String,
 }
 pub struct Stroke {
     pub color: String,
     pub lw: f64,
     pub alpha: f64,
+    /// a plot style pen's line end / join (None = the page's round/round)
+    pub cap: Option<String>,
+    pub join: Option<String>,
+    /// the drawing layer it prints on (a PDF optional-content group, ORS3.3)
+    pub layer: String,
     pub prims: Vec<Prim>,
 }
 pub struct TextItem {
     pub color: String,
     pub e: Entity,
     pub alpha: f64,
+    /// the drawing layer it prints on (a PDF optional-content group, ORS3.3)
+    pub layer: String,
 }
 pub struct Mask {
     pub color: String,
     pub ring: Vec<f64>,
+    pub layer: String,
 }
 pub struct ListView {
     pub clip: Option<Vec<P2>>,
-    /// pictures whose files the drawing has, in drawing order (sheet millimetres)
-    pub pictures: Vec<PicOut>,
+    /// pictures whose files the drawing has, in drawing order (sheet millimetres), each with its drawing layer
+    pub pictures: Vec<(PicOut, String)>,
     pub fills: Vec<Fill>,
     pub masks: Vec<Mask>,
     pub strokes: Vec<Stroke>,
-    pub points: Vec<(String, f64, f64)>,
+    pub points: Vec<(String, f64, f64, String)>,
     pub texts: Vec<TextItem>,
 }
 pub struct DisplayList {
@@ -357,28 +395,56 @@ fn alpha_of(o: Option<Opts>) -> f64 {
     }
 }
 
+/// (colour, lineweight bits, alpha bits, cap, join, layer) of a stroke group: the reference's key, which also keeps the
+/// drawing layer apart so each PDF layer draws its own strokes.
+type StrokeKey = (String, u64, u64, Option<String>, Option<String>, String);
+
 struct Collect<'a> {
     doc: &'a Doc,
-    pictures: Vec<PicOut>,
+    pictures: Vec<(PicOut, String)>,
     files: &'a mut Vec<(String, Arc<PicRec>)>,
     mono: bool,
+    /// the plot style table the sheet plots with (None = as drawn / the monochrome-colour switch)
+    table: Option<&'a PlotStyleTable>,
+    /// the drawing layer and the named plot style of the object being drawn (walk's `layer` / `style`)
+    cur_layer: String,
+    cur_style: String,
     area: Option<Bounds>,
     fills: Vec<Fill>,
     masks: Vec<Mask>,
     strokes: Vec<Stroke>,
-    /// (colour, lineweight, alpha) of each stroke group: the JS keys on `String(lw)` and `String(a)`, which are equal
-    /// exactly when the numbers are (−0 and 0 alike, every NaN alike): compared as normalised bits
-    keys: Vec<(String, u64, u64)>,
-    points: Vec<(String, f64, f64)>,
+    /// (colour, lineweight, alpha, cap, join) of each stroke group: the JS keys on `String(lw)` and `String(a)`, which
+    /// are equal exactly when the numbers are (−0 and 0 alike, every NaN alike): compared as normalised bits
+    keys: Vec<StrokeKey>,
+    points: Vec<(String, f64, f64, String)>,
     texts: Vec<TextItem>,
     _p: std::marker::PhantomData<&'a ()>,
 }
 impl Collect<'_> {
-    fn ink(&self, c: &str) -> String {
-        if self.mono || c == "ink" { "#000000".into() } else { c.to_string() }
+    /// The layer's named plot style (`layer.pstyle`), '' when it has none.
+    fn layer_style_name(&self) -> String {
+        self.doc.layers.get(&self.cur_layer).map(plotstyle::layer_style).unwrap_or_default()
     }
-    /// Push prims onto the stroke group of (colour, lineweight, alpha), made on first use (insertion order).
-    fn stroke_push(&mut self, color: String, lw: f64, a: f64, prims: impl IntoIterator<Item = Prim>) {
+    /// A stroke (or a text/point's ink) as the table prints it: a colour table's pen of that colour, or a named table's
+    /// style of the object (else its layer's); nothing styled prints as drawn (`ink` black, monochrome all black).
+    fn pen(&self, color: &str, lw: f64) -> AppliedPen {
+        match self.table {
+            Some(t) if t.named => match plotstyle::named_pen(t, &self.cur_style, &self.layer_style_name()) {
+                Some(p) => plotstyle::apply_pen_with(Some(t), Some(&p), color, lw),
+                None => self.drawn(color, lw),
+            },
+            Some(t) => plotstyle::apply_pen(Some(t), color, lw),
+            None => self.drawn(color, lw),
+        }
+    }
+    fn drawn(&self, color: &str, lw: f64) -> AppliedPen {
+        AppliedPen { color: if self.mono || color == "ink" { "#000000".into() } else { color.to_string() }, lw, cap: None, join: None }
+    }
+    fn ink(&self, c: &str) -> String {
+        self.pen(c, -3.0).color
+    }
+    /// Push prims onto the stroke group of (colour, lineweight, alpha, cap, join), made on first use (insertion order).
+    fn stroke_push(&mut self, p: &AppliedPen, a: f64, prims: impl IntoIterator<Item = Prim>) {
         let bits = |x: f64| {
             if x.is_nan() {
                 f64::NAN.to_bits()
@@ -388,12 +454,21 @@ impl Collect<'_> {
                 x.to_bits()
             }
         };
-        let (lwk, ak) = (bits(if lw >= 0.0 { lw } else { -3.0 }), bits(a));
-        let i = match self.keys.iter().position(|k| k.1 == lwk && k.2 == ak && k.0 == color) {
+        let (lwk, ak) = (bits(if p.lw >= 0.0 { p.lw } else { -3.0 }), bits(a));
+        let key = (p.color.clone(), lwk, ak, p.cap.clone(), p.join.clone(), self.cur_layer.clone());
+        let i = match self.keys.iter().position(|k| *k == key) {
             Some(i) => i,
             None => {
-                self.keys.push((color.clone(), lwk, ak));
-                self.strokes.push(Stroke { color, lw: if lw >= 0.0 { lw } else { -3.0 }, alpha: a, prims: Vec::new() });
+                self.keys.push(key);
+                self.strokes.push(Stroke {
+                    color: p.color.clone(),
+                    lw: if p.lw >= 0.0 { p.lw } else { -3.0 },
+                    alpha: a,
+                    cap: p.cap.clone(),
+                    join: p.join.clone(),
+                    layer: self.cur_layer.clone(),
+                    prims: Vec::new(),
+                });
                 self.strokes.len().saturating_sub(1)
             }
         };
@@ -404,10 +479,16 @@ impl Collect<'_> {
 }
 
 impl WalkOut for Collect<'_> {
+    fn layer(&mut self, name: &str) {
+        self.cur_layer = name.to_string();
+    }
+    fn style(&mut self, name: &str) {
+        self.cur_style = name.to_string();
+    }
     fn stroke(&mut self, color: &str, prims: Vec<Prim>, lw: f64, o: Option<Opts>) {
-        let c = self.ink(color);
+        let p = self.pen(color, lw);
         let a = alpha_of(o);
-        self.stroke_push(c, lw, a, prims);
+        self.stroke_push(&p, a, prims);
     }
     fn fill(&mut self, color: &str, loops: Vec<Vec<f64>>, solid: bool, o: Option<Opts>) {
         let a = alpha_of(o);
@@ -417,10 +498,11 @@ impl WalkOut for Collect<'_> {
                 color: if wipe { "#ffffff".into() } else { self.ink(color) },
                 loops,
                 alpha: if wipe { 1.0 } else { a },
+                layer: self.cur_layer.clone(),
             });
         } else {
-            let c = self.ink(color);
-            self.fills.push(Fill { color: mix(&c, "#ffffff", 0.82), loops: loops.clone(), alpha: a });
+            let p = self.pen(color, -3.0);
+            self.fills.push(Fill { color: mix(&p.color, "#ffffff", 0.82), loops: loops.clone(), alpha: a, layer: self.cur_layer.clone() });
             let mut l2 = Vec::new();
             for l in &loops {
                 let mut i = 0usize;
@@ -431,26 +513,26 @@ impl WalkOut for Collect<'_> {
                     i = i.saturating_add(2);
                 }
             }
-            self.stroke_push(c, -3.0, a, l2);
+            self.stroke_push(&p, a, l2);
         }
     }
     fn text(&mut self, color: &str, e: &Entity, o: Option<Opts>) {
-        self.texts.push(TextItem { color: self.ink(color), e: e.clone(), alpha: alpha_of(o) });
+        self.texts.push(TextItem { color: self.ink(color), e: e.clone(), alpha: alpha_of(o), layer: self.cur_layer.clone() });
     }
     fn point(&mut self, color: &str, x: f64, y: f64) {
-        self.points.push((self.ink(color), x, y));
+        self.points.push((self.ink(color), x, y, self.cur_layer.clone()));
     }
     fn has_mask(&self) -> bool {
         true
     }
     fn mask(&mut self, color: &str, ring: Vec<f64>, wipe: bool) {
         let c = if wipe || self.mono { "#ffffff".to_string() } else { self.ink(color) };
-        self.masks.push(Mask { color: c, ring });
+        self.masks.push(Mask { color: c, ring, layer: self.cur_layer.clone() });
     }
     /// 0.5 WL.13/14: only pictures whose file CadCraft has
     fn picture(&mut self, p: &PicOut) {
         if let Some(rec) = find_picture(&self.doc.pictures, &p.file) {
-            self.pictures.push(p.clone());
+            self.pictures.push((p.clone(), self.cur_layer.clone()));
             match self.files.iter_mut().find(|(f, _)| *f == p.file) {
                 Some(slot) => slot.1 = rec.clone(),
                 None => self.files.push((p.file.clone(), rec.clone())),
@@ -467,15 +549,22 @@ impl WalkOut for Collect<'_> {
         if let Some((t0, t1)) = clip_infinite(P2::new(i.x, i.y), P2::new(i.dx, i.dy), &area, ray)
             && t1 > t0
         {
-            let c = self.ink(color);
+            let p = self.pen(color, lw);
             let a = alpha_of(o);
-            self.stroke_push(c, lw, a, [Prim::l(i.x + i.dx * t0, i.y + i.dy * t0, i.x + i.dx * t1, i.y + i.dy * t1)]);
+            self.stroke_push(&p, a, [Prim::l(i.x + i.dx * t0, i.y + i.dy * t0, i.x + i.dx * t1, i.y + i.dy * t1)]);
         }
     }
 }
 
 /// plot.js `displayList(doc, sheet, { mono })`.
 pub fn display_list(doc: &Doc, sheet: &Sheet, mono: bool) -> DisplayList {
+    display_list_with(doc, sheet, mono, None)
+}
+
+/// The same with a plot style table (0.6 DC.14 / 0.12.1 ORS3.2): what a colour table's pen of each colour prints, or the
+/// named style an object or its layer takes. `None` = as drawn (the `mono` switch alone).
+pub fn display_list_with(doc: &Doc, sheet: &Sheet, mono: bool, table: Option<&PlotStyleTable>) -> DisplayList {
+    let style_fn: fn(&Entity) -> Option<String> = plotstyle::object_style;
     let mut files: Vec<(String, Arc<PicRec>)> = Vec::new();
     let views = sheet
         .views
@@ -502,6 +591,9 @@ pub fn display_list(doc: &Doc, sheet: &Sheet, mono: bool) -> DisplayList {
                 pictures: Vec::new(),
                 files: &mut files,
                 mono,
+                table,
+                cur_layer: "0".into(),
+                cur_style: String::new(),
                 area,
                 fills: Vec::new(),
                 masks: Vec::new(),
@@ -511,7 +603,12 @@ pub fn display_list(doc: &Doc, sheet: &Sheet, mono: bool) -> DisplayList {
                 texts: Vec::new(),
                 _p: std::marker::PhantomData,
             };
-            walk(doc, &v.entities, &mut out, &WalkOpts { m: v.m, plot: true, frozen: v.frozen.as_ref(), max_dashes: None });
+            walk(
+                doc,
+                &v.entities,
+                &mut out,
+                &WalkOpts { m: v.m, plot: true, frozen: v.frozen.as_ref(), max_dashes: None, object_style: Some(style_fn) },
+            );
             ListView {
                 clip: v.clip.clone(),
                 pictures: out.pictures,
@@ -559,7 +656,7 @@ pub fn extents_of(doc: &Doc) -> Option<Bounds> {
             }
         }
     }
-    for (_, x, y) in &v.points {
+    for (_, x, y, _) in &v.points {
         grow_pt(&mut b, *x, *y);
     }
     valid_bounds(&b).then_some(b)
@@ -872,9 +969,10 @@ pub fn inflate_raw(data: &[u8]) -> Option<Vec<u8>> {
     miniz_oxide::inflate::decompress_to_vec_with_limit(data, 1 << 30).ok()
 }
 
-/// Every page's content stream deflated: on all cores natively (the pages are independent), one by one on the web.
+/// Every page's content stream deflated: on all cores where there are several, one by one on the web and on
+/// SerenityOS (uniprocessor here: a pool would put the work on the same core with more bookkeeping).
 fn deflate_pages(pages: &mut [Page]) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         pages.par_iter_mut().for_each(|p| {
@@ -882,7 +980,7 @@ fn deflate_pages(pages: &mut [Page]) {
             p.flate = true;
         });
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
     for p in pages.iter_mut() {
         p.content = zlib(&p.content);
         p.flate = true;
@@ -904,6 +1002,8 @@ struct Page {
     pictures: usize,
     shrunk: usize,
     kept: usize,
+    /// optional-content groups this page draws into (indices into the file's layers, first use order)
+    oc_used: Vec<usize>,
 }
 
 /// An image of the file: what it was made from (a picture used on several pages is stored once).
@@ -913,8 +1013,59 @@ struct FileImage {
     max_dpi: f64,
 }
 
-fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileImage>, max_dpi: f64) -> Page {
+/// A page's optional-content groups (PDF layers): the file's layer names in first-use order and the ones this page uses.
+struct Ocg<'a> {
+    names: &'a mut Vec<String>,
+    used: Vec<usize>,
+    cur: Option<usize>,
+}
+impl Ocg<'_> {
+    fn index(&mut self, name: &str) -> usize {
+        match self.names.iter().position(|n| n == name) {
+            Some(i) => i,
+            None => {
+                self.names.push(name.to_string());
+                self.names.len().saturating_sub(1)
+            }
+        }
+    }
+    /// The group the next marks belong to (`None` closes the open one); one group per drawing layer name.
+    fn open(&mut self, out: &mut Ops, name: Option<&str>) {
+        let n = name.map(|n| self.index(n));
+        if n == self.cur {
+            return;
+        }
+        if self.cur.is_some() {
+            out.raw("EMC".into());
+        }
+        self.cur = n;
+        if let Some(i) = n {
+            if !self.used.contains(&i) {
+                self.used.push(i);
+            }
+            out.raw(format!("/OC /OC{i} BDC"));
+        }
+    }
+}
+
+fn cap_code(c: Option<&str>) -> u8 {
+    match c {
+        Some("butt") => 0,
+        Some("square") => 2,
+        _ => 1,
+    }
+}
+fn join_code(j: Option<&str>) -> u8 {
+    match j {
+        Some("miter") => 0,
+        Some("bevel") => 2,
+        _ => 1,
+    }
+}
+
+fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileImage>, max_dpi: f64, ocg: Option<&mut Vec<String>>) -> Page {
     let mut out = Ops::new();
+    let mut ocg = ocg.map(|names| Ocg { names, used: Vec::new(), cur: None });
     let mut missing = 0usize;
     let mut n_texts = 0usize;
     let (mut n_pics, mut shrunk, mut kept) = (0usize, 0usize, 0usize);
@@ -928,7 +1079,7 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
             out.poly(c);
             out.raw("W n".into());
         }
-        for p in &v.pictures {
+        for (p, layer) in &v.pictures {
             let (mm_w, mm_h) = (js::hypot(p.ux, p.uy) * p.w, js::hypot(p.vx, p.vy) * p.h);
             let Some(rec) = list.picture_files.iter().find(|(f, _)| *f == p.file).map(|(_, r)| r.clone()) else { continue };
             let k = match images.iter().position(|im| Arc::ptr_eq(&im.rec, &rec) && im.max_dpi == max_dpi) {
@@ -947,6 +1098,9 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
             };
             if !xobjects.contains(&k) {
                 xobjects.push(k);
+            }
+            if let Some(o) = &mut ocg {
+                o.open(&mut out, Some(layer));
             }
             out.raw("q".into());
             if p.clip.len() >= 6 {
@@ -972,6 +1126,9 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
         }
         out.raw(format!("1 J 1 j {} w", num(pen)));
         for f in &v.fills {
+            if let Some(o) = &mut ocg {
+                o.open(&mut out, Some(&f.layer));
+            }
             out.alpha(f.alpha);
             out.fill_color(&f.color);
             for l in &f.loops {
@@ -990,7 +1147,11 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
             out.raw("f*".into());
         }
         let mut width = pen;
+        let (mut capc, mut joinc) = (1u8, 1u8);
         for s in &v.strokes {
+            if let Some(o) = &mut ocg {
+                o.open(&mut out, Some(&s.layer));
+            }
             let w = pen_for(s.lw, pen);
             if w != width {
                 out.raw(format!("{} w", num(w)));
@@ -998,17 +1159,30 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
             }
             out.alpha(s.alpha);
             out.stroke_color(&s.color);
+            // a pen's line end and join (0.7 DC.14)
+            let (jc, jj) = (cap_code(s.cap.as_deref()), join_code(s.join.as_deref()));
+            if jc != capc || jj != joinc {
+                out.raw(format!("{jc} J {jj} j"));
+                capc = jc;
+                joinc = jj;
+            }
             out.path(&s.prims);
             out.raw("S".into());
         }
         if width != pen {
             out.raw(format!("{} w", num(pen)));
         }
+        if capc != 1 || joinc != 1 {
+            out.raw("1 J 1 j".into());
+        }
         out.alpha(1.0);
         for mk in &v.masks {
             let l = &mk.ring;
             if l.len() < 6 {
                 continue;
+            }
+            if let Some(o) = &mut ocg {
+                o.open(&mut out, Some(&mk.layer));
             }
             out.fill_color(&mk.color);
             let (Some(x0), Some(y0)) = (l.first(), l.get(1)) else { continue };
@@ -1020,17 +1194,27 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
             }
             out.raw("h f".into());
         }
-        for (color, x, y) in &v.points {
+        for (color, x, y, layer) in &v.points {
+            if let Some(o) = &mut ocg {
+                o.open(&mut out, Some(layer));
+            }
             out.stroke_color(color);
             out.raw(format!("{} {} m {} {} l S", num(*x), num(*y), num(*x), num(*y)));
         }
         for t in &v.texts {
+            if let Some(o) = &mut ocg {
+                o.open(&mut out, Some(&t.layer));
+            }
             out.alpha(t.alpha);
             missing = missing.saturating_add(out.text(&t.e, &t.color));
             n_texts = n_texts.saturating_add(1);
         }
         out.raw("Q".into());
     }
+    if let Some(o) = &mut ocg {
+        o.open(&mut out, None);
+    }
+    let oc_used = ocg.map(|o| o.used).unwrap_or_default();
     let text = std::mem::take(&mut out.text);
     let content = text.into_bytes();
     let (content, flate) = if deflate { (zlib(&content), true) } else { (content, false) };
@@ -1048,6 +1232,7 @@ fn page_of(list: &DisplayList, pen: f64, deflate: bool, images: &mut Vec<FileIma
         pictures: n_pics,
         shrunk,
         kept,
+        oc_used,
     }
 }
 
@@ -1074,7 +1259,36 @@ fn pdf_date(ms: f64) -> String {
     format!("D:{}{}{}{}{}{}Z", i(y), p2(m), p2(d), p2(hh), p2(mi), p2(ss))
 }
 
-fn assemble(pages: &[Page], title: &str, date_ms: f64, images: &[FileImage]) -> Vec<u8> {
+/// The drawing layers these sheets draw on (ORS3.3); the PDF writes layers only when a file uses two or more (one layer
+/// alone has nothing to switch, and such a file stays as it was).
+fn want_layers(lists: &[&DisplayList]) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    for l in lists {
+        for v in &l.views {
+            for f in &v.fills {
+                seen.insert(f.layer.as_str());
+            }
+            for s in &v.strokes {
+                seen.insert(s.layer.as_str());
+            }
+            for m in &v.masks {
+                seen.insert(m.layer.as_str());
+            }
+            for p in &v.points {
+                seen.insert(p.3.as_str());
+            }
+            for t in &v.texts {
+                seen.insert(t.layer.as_str());
+            }
+            for (_, layer) in &v.pictures {
+                seen.insert(layer.as_str());
+            }
+        }
+    }
+    seen.len() >= 2
+}
+
+fn assemble(pages: &[Page], title: &str, date_ms: f64, images: &[FileImage], ocg: &[String]) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let mut offsets: Vec<usize> = Vec::new();
     let obj = |out: &mut Vec<u8>, offsets: &mut Vec<usize>, n: usize, body: &[&[u8]]| {
@@ -1092,7 +1306,8 @@ fn assemble(pages: &[Page], title: &str, date_ms: f64, images: &[FileImage]) -> 
     };
     let pt = |mm: f64| num(mm * 72.0 / 25.4);
     let pdf_text = |s: &str| format!("({})", win_ansi(s).0);
-    out.extend_from_slice(b"%PDF-1.4\n");
+    // optional content (layers) is PDF 1.5
+    out.extend_from_slice(if ocg.is_empty() { b"%PDF-1.4\n" } else { b"%PDF-1.5\n" });
     out.extend_from_slice(&[0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]);
     let n = pages.len();
     let outlines = n > 1;
@@ -1109,7 +1324,18 @@ fn assemble(pages: &[Page], title: &str, date_ms: f64, images: &[FileImage]) -> 
             k = k.saturating_add(if im.img.smask.is_some() { 2 } else { 1 });
         }
     }
-    let cat = format!("<< /Type /Catalog /Pages 2 0 R{} >>", if outlines { " /Outlines 5 0 R /PageMode /UseOutlines" } else { "" });
+    let img_end = match (img_no.last(), images.last()) {
+        (Some(no), Some(im)) => no.saturating_add(if im.img.smask.is_some() { 2 } else { 1 }),
+        _ => img_base,
+    };
+    let ocg_refs = (0..ocg.len()).map(|i| format!("{} 0 R", img_end.saturating_add(i))).collect::<Vec<_>>().join(" ");
+    let oc_props = if ocg.is_empty() {
+        String::new()
+    } else {
+        format!(" /OCProperties << /OCGs [{ocg_refs}] /D << /Order [{ocg_refs}] /ON [{ocg_refs}] >> >>")
+    };
+    let cat =
+        format!("<< /Type /Catalog /Pages 2 0 R{}{oc_props} >>", if outlines { " /Outlines 5 0 R /PageMode /UseOutlines" } else { "" });
     obj(&mut out, &mut offsets, 1, &[cat.as_bytes()]);
     let kids = (0..n).map(|i| format!("{} 0 R", page_no(i))).collect::<Vec<_>>().join(" ");
     obj(&mut out, &mut offsets, 2, &[format!("<< /Type /Pages /Kids [{kids}] /Count {n} >>").as_bytes()]);
@@ -1142,8 +1368,16 @@ fn assemble(pages: &[Page], title: &str, date_ms: f64, images: &[FileImage]) -> 
                 p.xobjects.iter().map(|k| format!("/Im{k} {} 0 R", img_no.get(*k).copied().unwrap_or(0))).collect::<Vec<_>>().join(" ");
             format!(" /XObject << {items} >>")
         };
+        let props = if p.oc_used.is_empty() {
+            String::new()
+        } else {
+            let mut used = p.oc_used.clone();
+            used.sort_unstable();
+            let items = used.iter().map(|k| format!("/OC{k} {} 0 R", img_end.saturating_add(*k))).collect::<Vec<_>>().join(" ");
+            format!(" /Properties << {items} >>")
+        };
         let pg = format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >>{gs}{xo} >> /Contents {} 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >>{gs}{xo}{props} >> /Contents {} 0 R >>",
             pt(p.w),
             pt(p.h),
             page_no(i).saturating_add(1)
@@ -1183,10 +1417,12 @@ fn assemble(pages: &[Page], title: &str, date_ms: f64, images: &[FileImage]) -> 
             obj(&mut out, &mut offsets, no.saturating_add(1), &[head.as_bytes(), sm, b"\nendstream"]);
         }
     }
-    let total = match (img_no.last(), images.last()) {
-        (Some(no), Some(im)) => no.saturating_add(if im.img.smask.is_some() { 2 } else { 1 }),
-        _ => img_base,
-    };
+    // the layers: one optional-content group per drawing layer, after everything else
+    for (i, name) in ocg.iter().enumerate() {
+        let body = format!("<< /Type /OCG /Name {} >>", pdf_text(name));
+        obj(&mut out, &mut offsets, img_end.saturating_add(i), &[body.as_bytes()]);
+    }
+    let total = img_end.saturating_add(ocg.len());
     let xref = out.len();
     let mut x = format!("xref\n0 {total}\n0000000000 65535 f \n");
     for k in 1..total {
@@ -1207,6 +1443,9 @@ pub struct Pdf {
     pub pictures: usize,
     pub shrunk: usize,
     pub kept: usize,
+    /// PDF layers (optional-content groups) written, and their names in first-use order (0: a file of one layer)
+    pub layers: usize,
+    pub layer_names: Vec<String>,
 }
 
 /// plot.js `toPdf(list, { pen, title })`; `date_ms` is the CreationDate; `deflate` false writes plain streams.
@@ -1217,17 +1456,22 @@ pub fn to_pdf(list: &DisplayList, pen: f64, title: &str, date_ms: f64, deflate: 
 /// plot.js `toPdf(list, { pen, title, maxDpi })`: pictures capped at `max_dpi` on paper (0 = their own resolution).
 pub fn to_pdf_dpi(list: &DisplayList, pen: f64, title: &str, date_ms: f64, deflate: bool, max_dpi: f64) -> Pdf {
     let mut images = Vec::new();
-    let page = page_of(list, pen, deflate, &mut images, max_dpi);
+    let mut names: Vec<String> = Vec::new();
+    let want = want_layers(&[list]);
+    let page = page_of(list, pen, deflate, &mut images, max_dpi, want.then_some(&mut names));
     let (missing, texts, compressed, pictures, shrunk, kept) =
         (page.missing, page.texts, page.flate, page.pictures, page.shrunk, page.kept);
-    let bytes = assemble(&[page], title, date_ms, &images);
-    Pdf { bytes, missing, texts, compressed, pictures, shrunk, kept }
+    let bytes = assemble(&[page], title, date_ms, &images, &names);
+    Pdf { bytes, missing, texts, compressed, pictures, shrunk, kept, layers: names.len(), layer_names: names }
 }
 
 /// plot.js `toPdfPages(lists, { pen, title, names })`: one page per sheet, with a bookmark each.
 pub fn to_pdf_pages(lists: &[DisplayList], pen: f64, title: &str, names: &[String], date_ms: f64, deflate: bool) -> Pdf {
     let mut images = Vec::new();
-    let mut pages: Vec<Page> = lists.iter().map(|l| page_of(l, pen, false, &mut images, 0.0)).collect();
+    let refs: Vec<&DisplayList> = lists.iter().collect();
+    let want = want_layers(&refs);
+    let mut layer_names: Vec<String> = Vec::new();
+    let mut pages: Vec<Page> = lists.iter().map(|l| page_of(l, pen, false, &mut images, 0.0, want.then_some(&mut layer_names))).collect();
     if deflate {
         deflate_pages(&mut pages);
     }
@@ -1244,8 +1488,9 @@ pub fn to_pdf_pages(lists: &[DisplayList], pen: f64, title: &str, names: &[Strin
     let compressed = deflate;
     let sum = |f: fn(&Page) -> usize| pages.iter().map(f).fold(0usize, usize::saturating_add);
     let (pictures, shrunk, kept) = (sum(|p| p.pictures), sum(|p| p.shrunk), sum(|p| p.kept));
-    let bytes = assemble(&pages, title, date_ms, &images);
-    Pdf { bytes, missing, texts, compressed, pictures, shrunk, kept }
+    let layers = layer_names.len();
+    let bytes = assemble(&pages, title, date_ms, &images, &layer_names);
+    Pdf { bytes, missing, texts, compressed, pictures, shrunk, kept, layers, layer_names }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1299,6 +1544,8 @@ pub struct PlotOpts {
     pub portrait: bool,
     pub scale: Option<String>,
     pub mono: bool,
+    /// a plot style table's name ('' = none); an unknown one plots as drawn
+    pub style: Option<String>,
     pub pen: f64,
     pub date_ms: f64,
     pub deflate: bool,
@@ -1312,6 +1559,7 @@ impl Default for PlotOpts {
             portrait: false,
             scale: None,
             mono: true,
+            style: None,
             pen: 0.25,
             date_ms: 0.0,
             deflate: true,
@@ -1360,7 +1608,13 @@ pub fn plot_pdf(doc: &Doc, o: &PlotOpts) -> Result<Plotted, String> {
         let n = parse_scale(doc, o.scale.as_deref())?;
         model_sheet(doc, &bx, &o.paper, o.portrait, n)
     };
-    let list = display_list(doc, &sheet, o.mono);
+    // the table the plot uses: the one asked for, else the built-in table the mono switch picks (0.12.1 ORS3.2)
+    let styles = plotstyle::clean_plot_styles(doc.meta.get("plotStyles"));
+    let table = match &o.style {
+        Some(name) => plotstyle::find_table(&styles, name),
+        None => plotstyle::builtin_table(if o.mono { "monochrome" } else { "colour" }),
+    };
+    let list = display_list_with(doc, &sheet, o.mono, table.as_ref());
     let name = match doc.meta.get("name") {
         Some(v) if js::truthy(Some(v)) => js::to_js_string(v),
         _ => "Drawing1".into(),

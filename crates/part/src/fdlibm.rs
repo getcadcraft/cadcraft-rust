@@ -8,7 +8,7 @@
 //! jsmath would serve both.
 
 #![allow(clippy::excessive_precision, clippy::approx_constant)]
-
+#[allow(unused_imports)]
 /// The high 32 bits as fdlibm's signed int.
 fn hi(x: f64) -> i32 {
     i32::from_ne_bytes(u32::try_from(x.to_bits() >> 32).unwrap_or(0).to_ne_bytes())
@@ -127,7 +127,7 @@ pub fn log10(mut x: f64) -> f64 {
 
 /// `Math.exp`.
 pub fn exp(x: f64) -> f64 {
-    if x == 1.0 { std::f64::consts::E } else { libm::exp(x) }
+    if x == 1.0 { core::f64::consts::E } else { libm::exp(x) }
 }
 
 #[cfg(test)]
@@ -135,11 +135,11 @@ mod tests {
     #[test]
     fn logs() {
         assert_eq!(super::log(1.0), 0.0);
-        assert_eq!(super::log(std::f64::consts::E), 1.0);
+        assert_eq!(super::log(core::f64::consts::E), 1.0);
         assert!(super::log(-1.0).is_nan());
         assert_eq!(super::log(0.0), f64::NEG_INFINITY);
         assert_eq!(super::log10(1000.0), 3.0);
-        assert_eq!(super::log10(std::f64::consts::PI), 0.4971498726941338);
+        assert_eq!(super::log10(core::f64::consts::PI), 0.4971498726941338);
         assert_eq!(super::exp(1.0), 2.718281828459045);
         // optional sweep against Node: PC_FDLIBM_VECTORS = file of "x log log10 exp" bit patterns (hex) per line
         if let Ok(p) = std::env::var("PC_FDLIBM_VECTORS") {

@@ -1,5 +1,6 @@
 //! Find the named sections of a DWG file (port of lib/dwg/container-read.js; spec ch. 3, 4, 6–8, 26).
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::bits::{Res, err};
@@ -347,12 +348,12 @@ fn read_data_section(
         let data = if compressed && logical > 0.0 { Some(decompress_r2004(b, from, to, crate::util::to_usize(max_size))) } else { None };
         Page { ok: true, sum_ok, start, data, from }
     };
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     let jobs: Vec<Page> = {
         use rayon::prelude::*;
         list.par_iter().map(job).collect()
     };
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
     let jobs: Vec<Page> = list.iter().map(job).collect();
     let mut bad = 0usize;
     for pg in jobs {

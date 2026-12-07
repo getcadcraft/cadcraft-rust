@@ -2,6 +2,7 @@
 //! sketch-based feature with its sketch, an assembly part; clips are plain JSON and whatever comes back from storage
 //! goes through `read_clip`, checked as strictly as a file.
 
+#[allow(unused_imports)]
 use crate::asm;
 use crate::i18n::{F, t};
 use crate::js;

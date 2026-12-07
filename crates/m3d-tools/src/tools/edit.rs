@@ -1,5 +1,6 @@
 //! The editing tools: Follow me, Offset, Paint, Push/pull and Eraser (tools.js), with Push/pull's and Move's colliders.
 
+#[allow(unused_imports)]
 use std::rc::Rc;
 
 use cc_m3d::def::{face_normal, key as ekey};
@@ -593,7 +594,7 @@ impl ToolImpl for PaintTool {
             if ev.shift {
                 fids = def.faces.iter().filter(|(_, f)| same(&f.color)).map(|(id, _)| id).collect();
             } else if ev.ctrl {
-                fids = connected(def, std::slice::from_ref(&s))
+                fids = connected(def, core::slice::from_ref(&s))
                     .into_iter()
                     .filter(|x| x.t == "f" && def.faces.get(x.id).is_some_and(|f| same(&f.color)))
                     .map(|x| x.id)
@@ -637,7 +638,7 @@ struct Amend {
     fid: f64,
     k: f64,
     sign: f64,
-    coll: Option<Rc<std::cell::RefCell<Collider>>>,
+    coll: Option<Rc<core::cell::RefCell<Collider>>>,
     n: P3,
     path: Vec<f64>,
 }
@@ -653,7 +654,7 @@ pub struct PushTool {
     p0: P3,
     k: f64,
     sc0: Option<Rc<Scene>>,
-    coll: Option<Rc<std::cell::RefCell<Collider>>>,
+    coll: Option<Rc<core::cell::RefCell<Collider>>>,
     stopped: bool,
     amend: Option<Amend>,
 }
@@ -955,7 +956,7 @@ impl ClickTool for PushTool {
             let ln = len(t.local_dir(self.n));
             self.k = if 1.0 / jmax(ln, 1e-9) == 0.0 { 1.0 } else { ln };
             self.sc0 = Some(sc.clone());
-            self.coll = if t.collide { Some(Rc::new(std::cell::RefCell::new(push_collider(t, sc, s.id)))) } else { None };
+            self.coll = if t.collide { Some(Rc::new(core::cell::RefCell::new(push_collider(t, sc, s.id)))) } else { None };
             t.host.model.begin();
             self.b.busy = true;
             self.d = 0.0;

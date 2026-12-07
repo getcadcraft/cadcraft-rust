@@ -3,6 +3,7 @@
 //! a script's broken `json …` value is refused with the same reason the 0.5 app gives. Positions and context are in
 //! UTF-16 units. Checked against node on random broken JSON (pcdiff `json` generator).
 
+#[allow(unused_imports)]
 const CTX: usize = 10;
 
 struct P<'a> {

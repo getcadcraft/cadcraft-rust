@@ -2,6 +2,7 @@
 //! connected), window (left to right) and crossing (right to left) selection; Shift toggles, Ctrl adds, Shift+Ctrl
 //! removes. An edge of an arc, circle or polygon stands for the whole curve.
 
+#[allow(unused_imports)]
 use cc_m3d::def::{edge_faces, ef_get};
 use cc_m3d::js::num_str;
 use cc_m3d::omap::OMap;
@@ -120,7 +121,7 @@ impl ToolImpl for SelectTool {
             && let Some(s) = &s
             && !matches!(s.t.as_str(), "i" | "g" | "d" | "s")
         {
-            let r = t.host.model.def(&c.def).map(|d| connected(d, std::slice::from_ref(s))).unwrap_or_default();
+            let r = t.host.model.def(&c.def).map(|d| connected(d, core::slice::from_ref(s))).unwrap_or_default();
             t.host.set_sel(r);
             return Ok(());
         }

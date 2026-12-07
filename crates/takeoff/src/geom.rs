@@ -4,11 +4,11 @@
 // Integer arithmetic here is point indices within the point lists (`i + 1`, `% n` inside `0..n`); the readers cap list sizes: it cannot overflow, so the crate-wide
 // `arithmetic_side_effects` deny is relaxed for this module only.
 #![allow(clippy::arithmetic_side_effects)]
-
+#[allow(unused_imports)]
 use crate::i18n::t;
 use crate::jsmath::{atan, atan2, cos, sin, tan};
 use cc_m3d::js::{hypot2, max, min};
-use std::f64::consts::PI;
+use core::f64::consts::PI;
 
 /// A point `{x, y, b?}`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -579,7 +579,7 @@ pub fn clip_convex(subject: &[P], clip: &[P]) -> Vec<P> {
             let tt = d1 / (d1 - d2);
             P::new(p.x + (q.x - p.x) * tt, p.y + (q.y - p.y) * tt)
         };
-        let inp = std::mem::take(&mut out);
+        let inp = core::mem::take(&mut out);
         for j in 0..inp.len() {
             let (Some(p), Some(q)) = (inp.get(j), inp.get((j + 1) % inp.len())) else { continue };
             let pin = inside(p);

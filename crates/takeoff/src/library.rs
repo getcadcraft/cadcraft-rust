@@ -1,6 +1,6 @@
 //! `library.js` — the assembly and price library (T9): items with their rates and assemblies, read from CSV, kept by
 //! the app and reused across takeoffs; `csvCell` / `csvLine` of `export.js` live here too (the library writes CSV).
-
+#[allow(unused_imports)]
 use serde_json::{Value, json};
 
 use crate::i18n::{F, t, tf};
@@ -78,7 +78,7 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
         .map_or(st.len(), |i| if i > 0 && st.as_bytes().get(i.saturating_sub(1)) == Some(&b'\r') { i.saturating_sub(1) } else { i });
     let first = st.get(..first_end).unwrap_or("");
     let mut counts: Vec<(char, usize)> = [',', ';', '\t'].iter().map(|d| (*d, first.split(*d).count())).collect();
-    counts.sort_by_key(|c| std::cmp::Reverse(c.1));
+    counts.sort_by_key(|c| core::cmp::Reverse(c.1));
     let sep = counts.first().map_or(',', |c| c.0);
     let chars: Vec<char> = st.chars().collect();
     let mut rows: Vec<Vec<String>> = Vec::new();
@@ -102,13 +102,13 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
         } else if c == '"' && cell.is_empty() {
             q = true;
         } else if c == sep {
-            row.push(std::mem::take(&mut cell));
+            row.push(core::mem::take(&mut cell));
         } else if c == '\n' || c == '\r' {
             if c == '\r' && chars.get(i.saturating_add(1)) == Some(&'\n') {
                 i = i.saturating_add(1);
             }
-            row.push(std::mem::take(&mut cell));
-            rows.push(std::mem::take(&mut row));
+            row.push(core::mem::take(&mut cell));
+            rows.push(core::mem::take(&mut row));
         } else {
             cell.push(c);
         }
@@ -366,7 +366,7 @@ fn split_semi(st: &str) -> Vec<String> {
     let mut chars = st.chars().peekable();
     while let Some(c) = chars.next() {
         if c == ';' {
-            out.push(std::mem::take(&mut cur));
+            out.push(core::mem::take(&mut cur));
             while chars.peek().is_some_and(|c| jv::is_space(*c)) {
                 chars.next();
             }

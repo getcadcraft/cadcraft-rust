@@ -4,6 +4,7 @@
 //! (call inside `Model::change`). The entourage (`ent-<slug>`: trees, shrubs, people, cars from lib/entourage, the
 //! [`crate::entourage`] port) are one group per part in its colour, softened.
 
+#[allow(unused_imports)]
 use cc_m3d::mesh::mesh_def;
 use cc_m3d::model::{Model, place};
 use cc_m3d::ops::{add_polygon, ngon_pts, push_pull, rect_pts};

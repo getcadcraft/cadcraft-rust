@@ -16,7 +16,7 @@
 //! [`Guard`] ([`Fault::Loop`]).
 // Indices are bounded by the input cap (MAX_VERTS points, at most a few halfedges per point), far below i32::MAX.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::collections::VecDeque;
 
 use crate::halfedge::Halfedge;

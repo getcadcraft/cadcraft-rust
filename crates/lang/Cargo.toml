@@ -16,4 +16,4 @@ layer = 0
 workspace = true
 
 [dependencies]
-serde_json.workspace = true
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }

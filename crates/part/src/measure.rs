@@ -3,6 +3,7 @@
 //! closed mesh (divergence theorem), principal moments (cyclic Jacobi) and the panel's rows. Builds and picks come in
 //! as the JS objects (JSON); positions and edge segments are f32 values, as the kernel's typed arrays hold them.
 
+#[allow(unused_imports)]
 use crate::bom;
 use crate::i18n::{F, t as tr};
 use crate::js;
@@ -215,7 +216,7 @@ pub fn snap_candidates(b: &BuildM) -> Vec<Cand> {
                 .push(t);
         }
     }
-    let cos20 = js::cos(20.0 * std::f64::consts::PI / 180.0);
+    let cos20 = js::cos(20.0 * core::f64::consts::PI / 180.0);
     let mut deg_order: Vec<usize> = Vec::new();
     let mut deg: HashMap<usize, usize> = HashMap::new();
     for key in &order {
@@ -597,7 +598,7 @@ pub fn mesh_distance(a: &Geo, b: &Geo) -> (f64, Option<V3>, Option<V3>) {
 }
 
 fn deg(r: f64) -> f64 {
-    r * 180.0 / std::f64::consts::PI
+    r * 180.0 / core::f64::consts::PI
 }
 fn acos_c(x: f64) -> f64 {
     js::acos(js::max(-1.0, js::min(1.0, x)))

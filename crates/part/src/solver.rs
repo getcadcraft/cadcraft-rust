@@ -8,6 +8,7 @@
 //! closures read `undefined` fields (some throw a TypeError); here they read NaN, so the solve fails and the geometry
 //! stays as it was.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::jv;
 use crate::omap::OMap;
@@ -255,7 +256,7 @@ impl Eq {
             Res::Diameter(r, v) => 2.0 * rad(x, r) - v,
             Res::Angle(l1, l2, sign, v) => {
                 let (u, w) = (dir(x, l1), dir(x, l2));
-                let pi = std::f64::consts::PI;
+                let pi = core::f64::consts::PI;
                 let mut d = js::atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]) - sign * v * pi / 180.0;
                 let mut guard = 0u32;
                 while d > pi && guard < 10_000 {

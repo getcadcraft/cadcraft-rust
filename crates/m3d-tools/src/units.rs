@@ -4,7 +4,7 @@
 //! are at most four digits, as the patterns allow.
 
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use std::sync::OnceLock;
 
 use cc_m3d::file::str_to_number;

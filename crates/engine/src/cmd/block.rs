@@ -31,6 +31,8 @@ pub struct BlockEdit {
     pub vis: Option<crate::cmd::visedit::VisEdit>,
     /// what BCLOSE adds after saving (`be.note`)
     pub note: Option<&'static str>,
+    /// the block's parameters as BPARAMS has edited them (`be.bp`; None = not opened in this session)
+    pub bp: Option<cc_cad::blockparams::BlockParams>,
 }
 
 const BAD_CHARS: &[char] = &['<', '>', '/', '\\', '"', ':', ';', '?', '*', '|', '=', '`'];
@@ -208,7 +210,7 @@ fn default_attrs_of(defs: &[Value]) -> Obj {
 }
 
 fn insert_geo(block: &str, at: P2, sc: f64, rot: f64, attrs: Option<Obj>) -> Geo {
-    Geo::Insert(Insert { block: block.into(), x: at.x, y: at.y, sx: Some(sc), sy: Some(sc), rot: Some(rot), attrs, attloc: None })
+    Geo::Insert(Insert { block: block.into(), x: at.x, y: at.y, sx: Some(sc), sy: Some(sc), rot: Some(rot), attrs, attloc: None, bp: None })
 }
 
 pub async fn block(c: Ctx) -> R {
@@ -765,7 +767,7 @@ pub async fn bedit(c: Ctx) -> R {
     if let Some(v) = &vis {
         c.print(&c.tv("cmd.bvstate.open", &[("state", v.cur.clone()), ("n", v.states.len().to_string())]));
     }
-    c.st().memo.block_edit = Some(BlockEdit { name: name.clone(), space, base: blk.base, mark, from, vis, note: None });
+    c.st().memo.block_edit = Some(BlockEdit { name: name.clone(), space, base: blk.base, mark, from, vis, note: None, bp: None });
     c.sh().host.borrow_mut().zoom_extents();
     c.print(&c.tv("cmd.bedit.open", &[("name", name)]));
     Ok(())
@@ -791,6 +793,13 @@ pub fn close_block_edit(c: &Ctx, save: bool) -> Option<BlockEdit> {
             if be.vis.is_some() {
                 be.note = Some("cmd.bvstate.plain");
             }
+        }
+        // BPARAMS edited the block's parameters in the editor's copy: Save keeps them (Discard never reaches here)
+        if let Some(bp) = be.bp.clone()
+            && let Some(mut b) = d.blocks.get(&be.name).cloned()
+        {
+            b.bp = cc_cad::blockparams::has_bp(Some(&bp)).then_some(bp);
+            let _ = d.change("BEDIT", |d| d.define_block(&b).map(|_| ()));
         }
         d.squash(be.mark, "BEDIT");
     } else {

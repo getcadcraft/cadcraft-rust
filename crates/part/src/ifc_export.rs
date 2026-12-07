@@ -4,6 +4,7 @@
 //! part; property sets for the part, its parameters and title block, the instance and the quantities. GlobalIds come
 //! from names (cyrb128), so the same file exports with the same ids.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::jv;
 use crate::params::{self, Params};
@@ -459,10 +460,10 @@ pub fn part_ifc(
     let bodies = stats.and_then(|st| st.get("bodies")).cloned().unwrap_or(Value::Null);
     let extra = jv::obj(vec![("bodies", bodies)]);
     for (i, set) in part_psets(&mut f, "part", part, &extra).iter().enumerate() {
-        rel_props(&mut f, &format!("part|{i}"), std::slice::from_ref(&el), set);
+        rel_props(&mut f, &format!("part|{i}"), core::slice::from_ref(&el), set);
     }
     for (i, set) in quantities(&mut f, "part", stats, part.get("material")).iter().enumerate() {
-        rel_props(&mut f, &format!("partq|{i}"), std::slice::from_ref(&el), set);
+        rel_props(&mut f, &format!("partq|{i}"), core::slice::from_ref(&el), set);
     }
     let mut mats = Vec::new();
     material(&mut f, &mut mats, part.get("material"), &[el], "part");
@@ -593,10 +594,10 @@ pub fn assembly_ifc(
             ],
         );
         if let Some(ins) = ins {
-            rel_props(&mut f, &format!("inst|{iid}"), std::slice::from_ref(&occ), &ins);
+            rel_props(&mut f, &format!("inst|{iid}"), core::slice::from_ref(&occ), &ins);
         }
         for (k, set) in quantities(&mut f, &format!("inst|{iid}"), tstats.as_ref(), tmat.as_ref()).iter().enumerate() {
-            rel_props(&mut f, &format!("instq|{iid}|{k}"), std::slice::from_ref(&occ), set);
+            rel_props(&mut f, &format!("instq|{iid}|{k}"), core::slice::from_ref(&occ), set);
         }
     }
     if !parts_out.is_empty() {

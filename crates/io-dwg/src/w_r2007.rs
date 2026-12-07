@@ -6,6 +6,7 @@
 //!   bytes, lowest-degree parity first, with data byte i the coefficient of x^(n−k+i).
 //! Spec gap: the literal-copy and CRC byte orders apply as tables (5.10.1, 5.12).
 
+#[allow(unused_imports)]
 use crate::crc::{CrcRandom, crc64_mirrored, crc64_normal, r2007_page_checksum, update_seed1, update_seed2};
 use crate::util::{u32_of_usize, usize_to_f64, usize_to_u64};
 use crate::w_bits::ByteWriter;
@@ -793,6 +794,7 @@ pub fn layout_r2007(parts: &Parts) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn r2007_compression_round_trips() {

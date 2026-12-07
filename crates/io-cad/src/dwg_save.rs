@@ -1220,18 +1220,18 @@ fn world_attribs(ins: &cc_cad::entity::Insert, blk: &Block) -> Vec<V> {
 }
 
 /// `activeVports(vports, ext, twist)`: the split screen → the VPORT table's *Active records.
-fn active_vports(vports: Ov, ext: &cc_cad_geom::geom::Bounds, twist: f64) -> V {
-    let fb = if valid_bounds(ext) {
-        Some((
+fn active_vports(vports: Ov, ext: &cc_cad_geom::geom::Bounds, twist: f64, view: Option<&crate::viewstate::ViewState>) -> V {
+    let fb = match view {
+        Some(v) if v.h > 0.0 => Some((v.cx, v.cy, v.h)),
+        _ if valid_bounds(ext) => Some((
             (ext.min_x + ext.max_x) / 2.0,
             (ext.min_y + ext.max_y) / 2.0,
             js::max_of([ext.max_y - ext.min_y, (ext.max_x - ext.min_x) / 1.6, 1e-6]) * 1.05,
-        ))
-    } else {
-        None
+        )),
+        _ => None,
     };
     V::Arr(
-        crate::vports::vport_records(vports, fb, twist)
+        crate::vports::vport_records_with(vports, fb, twist, view)
             .into_iter()
             .map(|r| {
                 let mut o = Obj::new();
@@ -1249,8 +1249,16 @@ fn active_vports(vports: Ov, ext: &cc_cad_geom::geom::Bounds, twist: f64) -> V {
                     o.set("center", c);
                     o.set_opt("viewHeight", r.h.map(V::Num));
                 }
+                let mut strings: Vec<V> = Vec::new();
                 if let Some(sh) = r.sheet.filter(|s| !s.is_empty()) {
-                    o.set("xdata", cc_io_dwg::obj! { "CADCRAFT" => V::Arr(vec![V::Arr(vec![n(1000.0), V::Str(format!("PANESHEET:{}", slice16(&sh, 0, 245)))])]) });
+                    strings.push(V::Str(format!("PANESHEET:{}", slice16(&sh, 0, 245))));
+                }
+                for s in &r.view_xd {
+                    strings.push(V::Str(slice16(s, 0, 245)));
+                }
+                if !strings.is_empty() {
+                    let items: Vec<V> = strings.iter().map(|s| V::Arr(vec![n(1000.0), s.clone()])).collect();
+                    o.set("xdata", cc_io_dwg::obj! { "CADCRAFT" => V::Arr(items) });
                 }
                 V::Obj(o)
             })
@@ -1477,6 +1485,18 @@ pub fn build_model(doc: &Doc, opts: &SaveOpts, cat: &Catalog) -> R<Built> {
         sv.blocks.push(V::Obj(
             cc_io_dwg::obj! { "name" => cc_gcons::gcons::PARAM_BLOCK, "base" => pn(0.0, 0.0, 0.0), "entities" => V::Arr(pts) },
         ));
+    }
+    // 0.12.1's own records (layer states, layer filters): a block of POINTs, the same shape CADCRAFT_PARAMETRIC uses
+    for (block, key, prefix) in crate::layerstates_file::META_BLOCKS {
+        let ls = crate::layerstates_file::chunks_of(doc, key, prefix);
+        if ls.is_empty() {
+            continue;
+        }
+        let pts: Vec<V> = ls
+            .iter()
+            .map(|s| V::Obj(cc_io_dwg::obj! { "type" => "POINT", "layer" => "0", "position" => pn(0.0, 0.0, 0.0), "xdata" => strings(std::slice::from_ref(s)) }))
+            .collect();
+        sv.blocks.push(V::Obj(cc_io_dwg::obj! { "name" => block, "base" => pn(0.0, 0.0, 0.0), "entities" => V::Arr(pts) }));
     }
     // the 3D model (model3d.js): every face as 3DFACE on layer CC-3D, and its exact copy in block CADCRAFT_3D
     let units = jsv::str_or_empty(obj_of_json(&doc.meta).get("units"));
@@ -1764,13 +1784,26 @@ pub fn build_model(doc: &Doc, opts: &SaveOpts, cat: &Catalog) -> R<Built> {
     tables.set("layers", V::Arr(layers.into_iter().map(V::Obj).collect()));
     tables.set("views", V::Arr(views));
     tables.set("linetypes", V::Arr(linetypes));
-    tables.set("appids", V::Arr(vec![V::Obj(cc_io_dwg::obj! { "name" => "CADCRAFT" })]));
+    let mut appids: Vec<V> = vec![V::Obj(cc_io_dwg::obj! { "name" => "CADCRAFT" })];
+    // the drawing's own registered applications (0.12.1 keeps them even when nothing uses them)
+    if let Some(serde_json::Value::Array(list)) = doc.meta.get("regapps") {
+        for a in list {
+            if let Some(n) = a.as_str() {
+                let up = n.to_uppercase();
+                if !up.is_empty() && up != "ACAD" && up != "CADCRAFT" {
+                    appids.push(V::Obj(cc_io_dwg::obj! { "name" => up }));
+                }
+            }
+        }
+    }
+    tables.set("appids", V::Arr(appids));
     tables.set("dimstyles", V::Arr(dimstyles));
     tables.set("styles", V::Arr(sv.text_styles.iter().map(|(_, o)| V::Obj(o.clone())).collect()));
     let vports_v = doc.vports.as_ref().map(jsv::from_json);
     let panes = crate::vports::clean_panes(vports_v.as_ref());
-    if panes.is_some() || (doc.view_twist != 0.0 && !doc.view_twist.is_nan()) {
-        tables.set("vports", active_vports(vports_v.as_ref(), &ext, doc.view_twist));
+    let view_state = crate::viewstate::from_meta(&doc.meta);
+    if panes.is_some() || (doc.view_twist != 0.0 && !doc.view_twist.is_nan()) || view_state.is_some() {
+        tables.set("vports", active_vports(vports_v.as_ref(), &ext, doc.view_twist, view_state.as_ref()));
     }
     if !ucs_table.is_empty() {
         tables.set("ucs", V::Arr(ucs_table));

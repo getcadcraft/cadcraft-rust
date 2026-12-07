@@ -4,6 +4,7 @@
 //!
 //! An index read past an array gives NaN (the JS reads `undefined`); index arithmetic saturates.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 
@@ -170,7 +171,7 @@ pub fn ders_basis_funs(k: usize, u: f64, p: usize, n: usize, uu: &[f64]) -> Vec<
                 d += v * get(&ndu, r, ix(pk));
             }
             put(&mut ders, kk, r, d);
-            std::mem::swap(&mut s1, &mut s2);
+            core::mem::swap(&mut s1, &mut s2);
         }
     }
     let mut f = js::f(p);
@@ -266,7 +267,7 @@ pub fn clamped_uniform(m: usize, p: usize) -> Vec<f64> {
     for i in 1..=s(s(m, p), 1) {
         uu.push(js::f(i));
     }
-    uu.extend(std::iter::repeat_n(js::f(s(m, p)), a(p, 1)));
+    uu.extend(core::iter::repeat_n(js::f(s(m, p)), a(p, 1)));
     uu
 }
 

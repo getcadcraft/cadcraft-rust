@@ -275,6 +275,12 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
                             {
                                 set("settings.open", Params::default());
                             }
+                            if shell::action_button(ui, &t0, "question-circle", &crate::edit::lang_text("shell.newhere.title", &[]), false)
+                                .on_hover_text(crate::edit::lang_text("shell.newhere.offer", &[("app", "CadCraft Studio".into())]))
+                                .clicked()
+                            {
+                                set("app.newhere", Params::default());
+                            }
                         });
                         ui.label(RichText::new(t(&loc, "drop.body")).size(15.0).color(t0.text_dim));
                         ui.add_space(28.0);

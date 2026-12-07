@@ -2,6 +2,7 @@
 //! active }`): the untrusted reader, rows from the current values, save / apply / match / rename / delete, following a
 //! parameter edit, rows from a CSV table and the CSV writer.
 
+#[allow(unused_imports)]
 use crate::expr;
 use crate::i18n::{F, t};
 use crate::js;
@@ -363,7 +364,7 @@ pub fn configs_csv(cfg: Option<&Configs>) -> String {
         }
         if x.contains(['"', ',', ';', '\r', '\n']) { format!("\"{}\"", x.replace('"', "\"\"")) } else { x }
     };
-    let mut lines: Vec<Vec<String>> = vec![std::iter::once("name".to_string()).chain(cols.iter().cloned()).collect()];
+    let mut lines: Vec<Vec<String>> = vec![core::iter::once("name".to_string()).chain(cols.iter().cloned()).collect()];
     for r in rows {
         let mut l = vec![r.name.clone()];
         for c in &cols {

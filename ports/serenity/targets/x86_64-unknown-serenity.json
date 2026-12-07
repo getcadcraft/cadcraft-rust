@@ -1,0 +1,39 @@
+{
+  "llvm-target": "x86_64-unknown-serenity",
+  "data-layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+  "arch": "x86_64",
+  "target-pointer-width": 64,
+  "target-c-int-width": 32,
+  "target-endian": "little",
+  "os": "serenity",
+  "env": "",
+  "vendor": "unknown",
+  "linker-flavor": "gnu-cc",
+  "dynamic-linking": true,
+  "position-independent-executables": true,
+  "relro-level": "full",
+  "has-rpath": true,
+  "no-default-libraries": false,
+  "crt-static-default": false,
+  "crt-static-respected": false,
+  "has-thread-local": true,
+  "panic-strategy": "abort",
+  "frame-pointer": "always",
+  "max-atomic-width": 64,
+  "stack-probes": {
+    "kind": "inline"
+  },
+  "default-dwarf-version": 5,
+  "pre-link-args": {
+    "gnu-cc": [
+      "-m64"
+    ]
+  },
+  "metadata": {
+    "description": "SerenityOS x86_64 (custom spec mirroring rust-lang/rust#164483)"
+  },
+  "target-family": [
+    "unix"
+  ],
+  "linker": "x86_64-serenity-gcc"
+}

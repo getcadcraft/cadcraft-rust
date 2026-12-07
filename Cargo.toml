@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/*", "xtask"]
+members = ["crates/*", "apps/*", "xtask", "ports/serenity/serenity-sys"]
 exclude = ["fuzz", "vendor"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.12.1"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
@@ -15,6 +15,9 @@ publish = false
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "allow"
+# `target_os = "serenity"` is not a value rustc knows on a host build; without this every crate that gates
+# on it warns `unexpected cfg condition value` (SER37 added the target's first users of it in rustc's view).
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("serenity"))'] }
 
 [workspace.lints.clippy]
 # The per-crate deny list (AGENTS.md section 4) sits at the top of each lib.rs/main.rs.
@@ -37,8 +40,10 @@ cc-m3d-files = { path = "crates/m3d-files" }
 cc-io-cad = { path = "crates/io-cad" }
 cc-render = { path = "crates/render" }
 cc-tools = { path = "crates/tools" }
+cc-platform = { path = "crates/platform" }
 cc-engine = { path = "crates/engine" }
 cc-ui-egui = { path = "crates/ui-egui" }
+cc-serenity-gui = { path = "crates/serenity-gui" }
 cc-mcp = { path = "crates/mcp" }
 cc-live = { path = "crates/live" }
 cc-manifold = { path = "crates/manifold" }
@@ -57,6 +62,7 @@ cc-clock = { path = "crates/clock" }
 cc-lisp = { path = "crates/lisp" }
 cc-recovery = { path = "crates/recovery" }
 cc-lang = { path = "crates/lang" }
+cc-ribbon = { path = "crates/ribbon" }
 cc-dwgview = { path = "crates/dwgview" }
 cc-video = { path = "crates/video" }
 serde = { version = "1", features = ["derive"] }
@@ -120,4 +126,8 @@ opt-level = 3
 
 # hayro-syntax 0.8.0 with one panic removed (vendor/hayro-syntax/CADCRAFT-PATCH.md); drop when upstream has the fix
 [patch.crates-io]
+# SerenityOS needs libc with its declarations; crates.io has none. 0.2 API + the serenity module.
+libc = { git = "https://github.com/erkinalp/rust-libc", rev = "6f50cb957cfae120e51166d606c1f14ce2695416" }
 hayro-syntax = { path = "vendor/hayro-syntax" }
+getrandom = { path = "ports/serenity/vendor/getrandom" }
+

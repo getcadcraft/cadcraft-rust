@@ -1,7 +1,7 @@
 //! `model.js` — the takeoff project: items (+ assembly components), marks, sheet scales, undo, quantities and the
 //! priced estimate. The state is plain JSON data, kept as a `serde_json::Value` in the JS key order (what the
 //! `.takeoff.json` file holds); quantities are always computed from the marks and the sheet scales, never stored.
-
+#[allow(unused_imports)]
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};

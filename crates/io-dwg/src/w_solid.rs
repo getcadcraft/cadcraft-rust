@@ -5,6 +5,7 @@
 //! Spec gap (24.2.2.3 speaks of SAB only): SAT text inline in an R2013+ entity is dropped by the ODA File Converter; the
 //! SAT text as the data storage record is read.
 
+#[allow(unused_imports)]
 use crate::obj;
 use crate::util::{unb64, usize_to_f64};
 use crate::value::{Obj, V};
@@ -266,8 +267,8 @@ pub fn encode_light(r: &Rec, cx: &mut Cx) -> Vec<u8> {
     w.b(truthy(g("useAttenuationLimits")));
     w.bd(num(g("attenuationStart"), 0.0));
     w.bd(num(g("attenuationEnd"), 10.0));
-    w.bd(num(g("hotspot"), std::f64::consts::PI / 4.0));
-    w.bd(num(g("falloff"), std::f64::consts::PI / 4.0 + 0.087_266_462_6));
+    w.bd(num(g("hotspot"), core::f64::consts::PI / 4.0));
+    w.bd(num(g("falloff"), core::f64::consts::PI / 4.0 + 0.087_266_462_6));
     w.b(truthy(g("castShadows")));
     w.bs(f64::from(int32(g("shadowType"))));
     w.bs(nnum(g("shadowMapSize"), 256.0));

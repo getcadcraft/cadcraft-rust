@@ -6,6 +6,7 @@
 //! meshID), vertices duplicated where their properties differ, everything narrowed to 32-bit floats. Output path:
 //! strict lints.
 
+#[allow(unused_imports)]
 use std::collections::BTreeMap;
 
 use crate::Mesh;

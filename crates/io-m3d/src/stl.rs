@@ -1,6 +1,7 @@
 //! Binary STL: io.js `exportSTL`. Z up (the printing convention) and millimetres (×1000), because slicers read STL
 //! as millimetres. Edges without faces are not written (they have no surface).
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::vec::{IDENT, mul};
 

@@ -6,7 +6,7 @@
 //! on the better diagonal, larger faces through the ear-clipping triangulator), and the contour halfedges are
 //! paired across faces.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::halfedge::{Halfedge, Halfedges, TriRef};
 use crate::imp::Impl;
 use crate::linalg::{V3, axis_aligned_projection, ccw, length2_3};

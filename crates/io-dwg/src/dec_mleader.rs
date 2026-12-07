@@ -5,6 +5,7 @@
 //! JS record (objects assigned before they are filled — `rec.context`, `c.text`, `c.block`, `rec.arrowheads` — are
 //! committed even when filling them fails; objects pushed after they are built are not).
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res};
 use crate::obj;
 use crate::objects::{Ctx, Decoder, Record};

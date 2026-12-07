@@ -1,6 +1,7 @@
 //! The words io.js, xml.js, solids.js and skp-import.js say: the English strings of ModelCraft 0.5's 'lang/en.json'
 //! for the keys they use (copied unchanged). A key not here falls back to cc-m3d's table, then to the key itself.
 
+#[allow(unused_imports)]
 const EN: &[(&str, &str)] = &[
     ("app.import.default", "Import"),
     ("app.import.skp.bad", "This is not a SketchUp model ModelCraft can read."),
@@ -145,6 +146,7 @@ pub fn err_with(key: &str, vars: &[(&str, &str)]) -> cc_m3d::Error {
 
 #[cfg(test)]
 mod tests {
+
     #[test]
     fn sorted() {
         for w in super::EN.windows(2) {

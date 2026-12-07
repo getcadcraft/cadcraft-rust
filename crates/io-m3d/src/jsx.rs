@@ -2,6 +2,7 @@
 //! parsed JSON (glTF files, the cc-dwg drawing model): `typeof x === 'number'`, `Number.isFinite`, truthiness,
 //! `Array.isArray`, `x ?? d`.
 
+#[allow(unused_imports)]
 use serde_json::Value;
 
 /// `Math.sin` (fdlibm, as V8).

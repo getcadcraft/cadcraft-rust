@@ -1,7 +1,7 @@
 //! Every sentence cc-skp says to a person (port of `lib/skp/messages.js`): keys `ccskp.*`, the same English, the same
 //! fill rules (`{name}`, `{{` / `}}`, plural `{one, other}` chosen by the fill `n`, English rules). The apps translate
 //! by key through their own catalogs; this crate returns the English, exactly like the JS in Node.
-
+#[allow(unused_imports)]
 enum Text {
     Plain(&'static str),
     Plural(&'static str, &'static str),
@@ -273,6 +273,7 @@ pub fn damaged_text(reason_key: &str, fills: &[(&str, &str)]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     #[test]

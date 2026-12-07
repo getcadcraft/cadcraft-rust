@@ -3,6 +3,7 @@
 //! masked headers, LZ77 compression, section map and section page map, ch. 4, 6, 7, 8). R2007 is in w_r2007.rs.
 //! The "Spec gap:" notes of the JS apply; the ones that decide bytes are repeated next to their code.
 
+#[allow(unused_imports)]
 use crate::crc::{crc8 as crc16, crc32, page_checksum, r2004_magic};
 use crate::util::{u32_of_usize, usize_to_f64};
 use crate::w_bits::{BitWriter, ByteWriter};

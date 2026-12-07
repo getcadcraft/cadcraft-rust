@@ -16,6 +16,7 @@
 //! `Simplify` and `Decompose` (through Clipper2's polytree).
 //! Not ported: `Offset`, `Hull`, `Warp`.
 
+#[allow(unused_imports)]
 use std::sync::Arc;
 
 use crate::OpType;

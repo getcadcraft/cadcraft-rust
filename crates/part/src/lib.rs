@@ -36,6 +36,7 @@
 // the JS's shapes are kept (closures over the document, many small arguments)
 #![allow(clippy::type_complexity, clippy::too_many_arguments)]
 
+#[allow(unused_imports)]
 pub mod analysis;
 pub mod asm;
 pub mod asm_drawing;

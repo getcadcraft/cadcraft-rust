@@ -1,5 +1,6 @@
 //! The part file's regular expressions, matched by hand (each is deterministic: no backtracking needed).
 
+#[allow(unused_imports)]
 fn digits(b: &[u8], i: usize) -> usize {
     b.iter().skip(i).take_while(|c| c.is_ascii_digit()).count()
 }

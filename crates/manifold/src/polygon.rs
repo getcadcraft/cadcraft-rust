@@ -10,8 +10,8 @@
 //! costs in insertion order) is a `BTreeMap` keyed by (cost, insertion number). Only the general (non-convex) path is
 //! ported: the boolean triangulates with `allowConvex = false`.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
-use std::cmp::Reverse;
+use core::cmp::Reverse;
+#[allow(unused_imports)]
 use std::collections::BinaryHeap;
 
 use crate::halfedge::Halfedge;

@@ -19,6 +19,6 @@ workspace = true
 cc-lang.workspace = true
 cc-geom.workspace = true
 cc-m3d.workspace = true
-serde_json.workspace = true
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }
 # FreeBSD msun (fdlibm) in Rust: tan / atan / atan2 / acos / exp as V8 computes them (sin / cos: cc_m3d::jsmath)
 libm = "0.2.16"

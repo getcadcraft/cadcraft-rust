@@ -1,6 +1,7 @@
 //! Push/pull, erasing, moving and copying, shapes, curves and smooth curves, hide and isolate, flip and follow me
 //! (model.js §§ Push/pull … Follow me). Functions that throw in the JS return `Err`; the messages are the JS's.
 
+#[allow(unused_imports)]
 use crate::def::*;
 use crate::edges::*;
 use crate::error::{Error, Res, msg};
@@ -202,7 +203,7 @@ pub fn push_pull(def: &mut Def, fid: f64, distance: f64) -> PushResult {
     merge_coplanar(def, &se);
     // the sides of a pulled circle read as one smooth surface: soften edges between side faces < 25° apart
     let ef2 = edge_faces(def);
-    let c25 = (25.0 * std::f64::consts::PI / 180.0).jcos();
+    let c25 = (25.0 * core::f64::consts::PI / 180.0).jcos();
     for l in &orig {
         for &a in l {
             let Some(eid) = edge_between(def, a, mp(a)) else { continue };
@@ -627,7 +628,7 @@ pub fn ngon_pts(c: P3, n: P3, u: P3, r: f64, sides: f64) -> Vec<P3> {
     let mut out = Vec::new();
     let mut i = 0.0;
     while i < sides && out.len() < 1_000_000 {
-        let a = (i / sides) * std::f64::consts::PI * 2.0;
+        let a = (i / sides) * core::f64::consts::PI * 2.0;
         out.push(add(c, add(mul(u, r * a.jcos()), mul(v, r * a.jsin()))));
         i += 1.0;
     }
@@ -1204,7 +1205,7 @@ pub fn follow_me(def: &mut Def, fid: f64, path_eids: &[f64]) -> Res<FollowResult
         added.push(f_add(def, last, f.color.clone(), None, false));
     }
     // outward: the body's volume must come out positive
-    let body: Vec<f64> = if closed { added.clone() } else { std::iter::once(fid).chain(added.iter().copied()).collect() };
+    let body: Vec<f64> = if closed { added.clone() } else { core::iter::once(fid).chain(added.iter().copied()).collect() };
     let mut vol = 0.0;
     for &id in &body {
         let Some(bf) = def.faces.get(id) else { continue };
@@ -1218,7 +1219,7 @@ pub fn follow_me(def: &mut Def, fid: f64, path_eids: &[f64]) -> Res<FollowResult
     // smooth: an edge between two new faces less than 25° apart is soft
     let ef = edge_faces(def);
     let mine = IdSet::from_iter_ids(body.iter().copied());
-    let c25 = (25.0 * std::f64::consts::PI / 180.0).jcos();
+    let c25 = (25.0 * core::f64::consts::PI / 180.0).jcos();
     let mut soft = Vec::new();
     for (eid, e) in def.edges.iter() {
         let fs = ef_get(&ef, e.a, e.b);

@@ -23,6 +23,14 @@ type R = Result<(), String>;
 /// Crates a layer below the UI may never depend on, directly or through anything else.
 const UI_TOOLKITS: &[&str] = &["egui", "eframe", "winit", "rfd", "egui-wgpu", "egui_extras", "arboard"];
 
+/// The stack a spawned rustc gets. rustc's own default is the process stack (8 MB on Linux), and the biggest crates
+/// here (cc-ui-egui, cc-m3d-tools) overflow it inside recursive walks: rustc's HIR resolve (`resolve_bound_vars`) and
+/// LLVM's codegen (`SROAPass::run` -> `DIExpression::calculateFragmentIntersect`), measured on this machine as
+/// intermittent SIGSEGVs (the kernel log says `segfault ... error 6 in librustc_driver`), one "uninterned
+/// StableCrateId" ICE, and rustc's own "you can increase rustc's stack size" hint, a different crate on each run.
+/// 512 MB is the value rustc suggests and what makes `cargo xtask ci` deterministic; children inherit it.
+const RUST_MIN_STACK: &str = "536870912";
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let task = args.first().map(String::as_str).unwrap_or("help");
@@ -57,6 +65,7 @@ fn root() -> PathBuf {
 fn cargo() -> Command {
     let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
     c.current_dir(root());
+    c.env("RUST_MIN_STACK", RUST_MIN_STACK);
     c
 }
 
@@ -258,6 +267,7 @@ fn fuzz(args: &[String]) -> R {
         let seeds = root().join("fuzz").join("seeds").join(&t);
         let mut c = Command::new("cargo");
         c.current_dir(root().join("fuzz"));
+        c.env("RUST_MIN_STACK", RUST_MIN_STACK);
         c.args(["+nightly", "fuzz", "run", &t]);
         c.arg(&corpus);
         if seeds.is_dir() {

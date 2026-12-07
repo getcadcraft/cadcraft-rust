@@ -1,9 +1,9 @@
 //! Shared helpers for cc-skp (port of `lib/skp/util.js`): `SkpError`, the limits for untrusted input, the
 //! bounds-checked little-endian `Reader`, and the few JavaScript semantics the output depends on (`Math.hypot`,
 //! `String.prototype.trim`, `parseInt`, `parseFloat`, `TextDecoder`).
-
-use std::fmt;
-use std::hash::{BuildHasherDefault, Hasher};
+#[allow(unused_imports)]
+use core::fmt;
+use core::hash::{BuildHasherDefault, Hasher};
 
 use crate::messages::{damaged_text, msg};
 
@@ -26,7 +26,7 @@ impl fmt::Display for SkpError {
     }
 }
 
-impl std::error::Error for SkpError {}
+impl core::error::Error for SkpError {}
 
 pub type Res<T> = Result<T, SkpError>;
 
@@ -163,7 +163,7 @@ pub fn latin1(raw: &[u8]) -> String {
 
 /// `new TextDecoder('utf-8', { fatal: true }).decode(raw)` (a leading BOM is dropped), else Latin-1.
 pub fn utf8_or_latin1(raw: &[u8]) -> String {
-    match std::str::from_utf8(raw) {
+    match core::str::from_utf8(raw) {
         Ok(s) => s.strip_prefix('\u{feff}').unwrap_or(s).to_string(),
         Err(_) => latin1(raw),
     }
@@ -359,6 +359,7 @@ pub fn js_num_text(v: f64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     #[test]

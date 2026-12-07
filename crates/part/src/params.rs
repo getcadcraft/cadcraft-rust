@@ -2,6 +2,7 @@
 //! write changed values through an adapter) and backward (solve the driving variable behind an edited value through
 //! the whole chain). Cycles are reported, never looped; the dependency walk is iterative.
 
+#[allow(unused_imports)]
 use crate::expr::{self, ExprError};
 use crate::i18n::{F, t};
 use crate::js;
@@ -1036,7 +1037,7 @@ fn split_csv(line: &str) -> Vec<String> {
         } else if c == '"' {
             q = true;
         } else if c == ',' || c == ';' || c == '\t' {
-            out.push(std::mem::take(&mut cur));
+            out.push(core::mem::take(&mut cur));
         } else {
             cur.push(c);
         }

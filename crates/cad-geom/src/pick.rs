@@ -1,6 +1,8 @@
 //! geom.js, part 2: bounds, picking, window / crossing / fence selection, object snaps and tangents.
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
+use cc_cad::Doc;
 use cc_cad::entity::{Entity, Geo};
 use cc_cad::js;
 use cc_geom::P2;
@@ -292,6 +294,83 @@ fn kind_name(k: &str) -> &'static str {
 }
 
 /// Snap candidates of one entity near q (within r world units).
+/// How much a snap kind is preferred when several are in range: a endpoint beats a midpoint, which beats a quadrant,
+/// and "near" (a point on the geometry, not a feature of it) is the last resort. Shared by every frontend so the marker
+/// a window draws and the point a click lands on come from the same ranking.
+pub fn snap_priority(kind: &str) -> u8 {
+    match kind {
+        "end" | "int" | "node" => 0,
+        "mid" | "cen" | "ins" => 1,
+        "quad" | "perp" | "tan" => 2,
+        "cloud" => 3,
+        "near" => 9,
+        _ => 5,
+    }
+}
+
+/// The best object snap for `p` within `r`, over the visible entities of `doc`: the highest-priority kind, and the
+/// nearest within that kind. `base` is the previous point of the command, which perp and tan need.
+///
+/// This is the one implementation: the egui frontend, the Lisp host and the SerenityOS window all answer "what would a
+/// click here snap to" with it, so a snap marker cannot disagree with the point the engine places.
+pub fn snap_best(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> Option<Snap> {
+    let mut nearby: Vec<&Entity> = Vec::new();
+    for e in doc.entities() {
+        if !doc.visible(e) {
+            continue;
+        }
+        let b = entity_bounds(e, Some(&doc.blocks));
+        let far = if valid_bounds(&b) {
+            p.x < b.min_x - r || p.x > b.max_x + r || p.y < b.min_y - r || p.y > b.max_y + r
+        } else {
+            dist_to_entity(e, p, None) > r
+        };
+        if far {
+            continue;
+        }
+        nearby.push(e);
+        if nearby.len() > 400 {
+            break;
+        }
+    }
+    let mut best: Option<(Snap, u8, f64)> = None;
+    let mut consider = |c: Snap| {
+        let d = (c.x - p.x).hypot(c.y - p.y);
+        if d.is_nan() || d > r {
+            return;
+        }
+        let pr = snap_priority(c.kind);
+        if best.as_ref().is_none_or(|(_, bp, bd)| pr < *bp || (pr == *bp && d < *bd)) {
+            best = Some((c, pr, d));
+        }
+    };
+    for e in &nearby {
+        for c in snap_points(e, p, r, kinds, Some(&doc.blocks), base) {
+            consider(c);
+        }
+    }
+    // intersections are between entities, not on one, so they need the pairs
+    if kinds.contains(&"int") && nearby.len() > 1 {
+        let ps: Vec<Vec<Prim>> = nearby
+            .iter()
+            .take(60)
+            .map(|e| prims(e, Some(&doc.blocks)).into_iter().filter(|q| !q.boxed && dist_to_prim(q, p) <= r).collect())
+            .collect();
+        for (i, a) in ps.iter().enumerate() {
+            for b in ps.iter().skip(i.saturating_add(1)) {
+                for qa in a {
+                    for qb in b {
+                        for x in intersect(qa, qb, false, false) {
+                            consider(Snap { kind: "int", x: x.x, y: x.y, defer: None });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    best.map(|(s, _, _)| s)
+}
+
 pub fn snap_points(e: &Entity, q: P2, r: f64, kinds: &[&str], blocks: Option<&Blocks>, base: Option<P2>) -> Vec<Snap> {
     let has = |k: &str| kinds.contains(&k);
     let mut out: Vec<Snap> = Vec::new();
@@ -391,4 +470,45 @@ pub fn snap_points(e: &Entity, q: P2, r: f64, kinds: &[&str], blocks: Option<&Bl
         }
     }
     out
+}
+
+#[cfg(test)]
+mod snap_best_tests {
+    use super::*;
+
+    /// A document with one line from (0, 0) to (100, 0), added the way the app adds geometry (Doc::add), because the
+    /// doc.load input shape is a different contract.
+    fn line_doc() -> Doc {
+        let mut doc = Doc::default();
+        let line = Entity::from_value(&serde_json::json!({ "type": "line", "x1": 0, "y1": 0, "x2": 100, "y2": 0 }));
+        doc.change("LINE", |d| d.add(line)).expect("add a line");
+        doc
+    }
+
+    #[test]
+    fn an_endpoint_beats_a_near_point_at_the_same_distance() {
+        let doc = line_doc();
+        // 2 units from the endpoint at the origin, inside a 6-unit radius
+        let snap = snap_best(&doc, P2::new(2.0, 0.0), 6.0, &SNAP_KINDS, None).expect("a snap");
+        assert_eq!(snap.kind, "end", "kind was {}", snap.kind);
+        assert!(snap.x.abs() < 1e-9 && snap.y.abs() < 1e-9, "at ({}, {})", snap.x, snap.y);
+    }
+
+    #[test]
+    fn out_of_range_is_no_snap_and_the_middle_snaps_as_mid() {
+        let doc = line_doc();
+        assert!(snap_best(&doc, P2::new(500.0, 500.0), 6.0, &SNAP_KINDS, None).is_none());
+        // the midpoint of the line, asked for only as "mid" (so the endpoint cannot win)
+        let snap = snap_best(&doc, P2::new(50.5, 0.0), 6.0, &["mid"], None).expect("a snap");
+        assert_eq!(snap.kind, "mid");
+        assert!((snap.x - 50.0).abs() < 1e-9, "x was {}", snap.x);
+    }
+
+    #[test]
+    fn the_kind_ranking_is_one_table() {
+        // the ranking the frontends share: a feature of the geometry beats a point on it
+        assert!(snap_priority("end") < snap_priority("mid"));
+        assert!(snap_priority("mid") < snap_priority("quad"));
+        assert!(snap_priority("quad") < snap_priority("near"));
+    }
 }

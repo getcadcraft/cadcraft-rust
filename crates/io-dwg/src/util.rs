@@ -2,7 +2,7 @@
 //! JavaScript reader gets for free (every cast lives here, checked, so the parser modules need none).
 
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap, clippy::cast_precision_loss)]
-
+#[allow(unused_imports)]
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Standard base64 with padding (Node's `Buffer.toString('base64')`).
@@ -179,6 +179,7 @@ pub fn u8_of(n: u32) -> u8 {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn base64_round_trip() {
@@ -205,7 +206,7 @@ mod tests {
 /// and only shape performance, never correctness).
 #[derive(Default, Clone, Copy, Debug)]
 pub struct IntHasher(u64);
-impl std::hash::Hasher for IntHasher {
+impl core::hash::Hasher for IntHasher {
     fn finish(&self) -> u64 {
         self.0
     }
@@ -224,8 +225,8 @@ impl std::hash::Hasher for IntHasher {
         self.write_u64(n as u64);
     }
 }
-pub type IntMap<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<IntHasher>>;
-pub type IntSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<IntHasher>>;
+pub type IntMap<K, V> = std::collections::HashMap<K, V, core::hash::BuildHasherDefault<IntHasher>>;
+pub type IntSet<K> = std::collections::HashSet<K, core::hash::BuildHasherDefault<IntHasher>>;
 
 // ---------------------------------------------------------------- writer side (additions)
 

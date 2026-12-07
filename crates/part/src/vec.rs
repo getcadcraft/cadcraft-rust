@@ -2,6 +2,7 @@
 //! (Y up: front XY n +Z, top XZ n +Y with sketch y = −Z, right YZ n +X with sketch x = −Z), `frameFor`, rotations,
 //! reflections, a small dense solver and the number formatter.
 
+#[allow(unused_imports)]
 use crate::js;
 
 pub type V3 = [f64; 3];
@@ -104,7 +105,7 @@ pub fn translation(t: V3) -> M4 {
 /// `rotationAbout(p, d, deg)`.
 pub fn rotation_about(p: V3, d: V3, deg: f64) -> M4 {
     let [x, y, z] = norm(d);
-    let a = deg * std::f64::consts::PI / 180.0;
+    let a = deg * core::f64::consts::PI / 180.0;
     let (c, s) = (js::cos(a), js::sin(a));
     let t = 1.0 - c;
     let r = [

@@ -7,6 +7,7 @@
 //! wireframe? { point?, isolines, isolinesPresent, wires [] }, silhouettes? [], acisExtra? (a second ACIS block, very
 //! rare), hasRevisionGuid + revisionGuid (R2013+), history (R2007+ handle, read.rs names it).
 
+#[allow(unused_imports)]
 use crate::acis::{acis_value, find_acis_end, sat_decrypt, sat_version};
 use crate::bits::{BitReader, Res, err};
 use crate::messages::msg;
@@ -329,6 +330,7 @@ pub(crate) fn raw_rest(r: &mut BitReader, ver: u32) -> Obj {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

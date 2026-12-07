@@ -1,6 +1,7 @@
 //! The one text face CadCraft draws with: Helvetica metrics (font.js). Arial has the same widths; the screen and the
 //! plotted PDFs both use them, so text boxes, wrapping and centring line up.
 
+#[allow(unused_imports)]
 use crate::nfd::NFD_ASCII;
 
 /// Helvetica advance widths (1/1000 em) for the printable ASCII range.

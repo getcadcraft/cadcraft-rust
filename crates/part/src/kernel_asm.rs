@@ -3,6 +3,7 @@
 //! thread) as 'thread', 'thread-depth' or 'overlap', touching pairs by the minimum gap; and a joint stepped through its
 //! range with the interference at each step. Same calls in the same order as the JS.
 
+#[allow(unused_imports)]
 use crate::asm::{self, Build, Builds};
 use crate::js;
 use crate::jv;

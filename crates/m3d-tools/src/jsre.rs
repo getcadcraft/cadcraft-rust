@@ -7,6 +7,7 @@
 //! Spec gap: past the budget (1,000,000 steps: far beyond anything a value box receives) the match is reported as no
 //! match, where V8 would keep going.
 
+#[allow(unused_imports)]
 const BUDGET: usize = 1_000_000;
 
 #[derive(Clone, Debug)]

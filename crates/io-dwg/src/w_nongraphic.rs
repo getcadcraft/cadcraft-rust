@@ -12,6 +12,7 @@
 //! every entity of the block a sort handle: the block's new entity handles, ascending, dealt out in the source's draw
 //! order.
 
+#[allow(unused_imports)]
 use std::collections::{HashMap, HashSet};
 
 use crate::obj;

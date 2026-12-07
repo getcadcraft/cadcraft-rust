@@ -2,6 +2,7 @@
 //! the bill of materials above the title block) and the assembly's mesh exports (one world mesh for STL, a 3MF with
 //! each part once and one build item per instance).
 
+#[allow(unused_imports)]
 use crate::drawing::{self as dr, Seg};
 use crate::export;
 use crate::i18n::{F, t};
@@ -62,8 +63,8 @@ const BOM_COLS: [(&str, f64); 6] = [
 fn circle(cx: f64, cy: f64, r: f64) -> Vec<Seg> {
     (0..48)
         .map(|i| {
-            let a = 2.0 * std::f64::consts::PI * js::f(i) / 48.0;
-            let b = 2.0 * std::f64::consts::PI * (js::f(i) + 1.0) / 48.0;
+            let a = 2.0 * core::f64::consts::PI * js::f(i) / 48.0;
+            let b = 2.0 * core::f64::consts::PI * (js::f(i) + 1.0) / 48.0;
             [cx + r * js::cos(a), cy + r * js::sin(a), cx + r * js::cos(b), cy + r * js::sin(b)]
         })
         .collect()
@@ -228,7 +229,7 @@ pub fn assembly_sheet(
             st_thin.push([x + (b.a[0] - x) / d * br, y + (b.a[1] - y) / d * br, b.a[0], b.a[1]]);
             let pts: Vec<Value> = (0..12)
                 .map(|k| {
-                    let ang = js::f(k) * std::f64::consts::PI / 6.0;
+                    let ang = js::f(k) * core::f64::consts::PI / 6.0;
                     jv::pt2([b.a[0] + 0.6 * js::cos(ang), b.a[1] + 0.6 * js::sin(ang)])
                 })
                 .collect();
@@ -314,7 +315,7 @@ fn num9(x: f64) -> String {
 
 /// `assembly3mf(name, parts, items)`; parts = (pid, name, positions, indices) in Map order, items = (pid, matrix).
 pub fn assembly_3mf(name: &str, parts: &[(String, String, Vec<f64>, Vec<u32>)], items: &[(String, M4)]) -> Vec<u8> {
-    use std::fmt::Write;
+    use core::fmt::Write;
     let mut o = String::new();
     o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n");
     let _ = write!(

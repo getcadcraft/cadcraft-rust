@@ -1,6 +1,7 @@
 //! hatch.js (patterns and closed boundaries): `{ type: 'hatch', loops (even-odd), solid, pattern, pscale, pangle,
 //! piso, patlines?, ox?, oy? }`. [`boundary_at`] is the HATCH command's pick-inside search (M4.10).
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::entity::{Entity, Geo};
 use cc_cad::{Doc, js};
@@ -198,7 +199,7 @@ fn clip_families(fams: &[Fam], loops: &[Vec<f64>]) -> Option<Vec<Prim>> {
             if ts.len() < 2 {
                 continue;
             }
-            ts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            ts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
             for pair in ts.chunks_exact(2) {
                 let [t0, t1] = [pair.first().copied().unwrap_or(0.0), pair.get(1).copied().unwrap_or(0.0)];
                 if t1 - t0 < 1e-12 {
@@ -493,8 +494,8 @@ pub fn boundary_at(entities: &[&Entity], pt: P2, blocks: Option<&Blocks>, within
                     continue;
                 }
                 let (Some(si), Some(sj)) = (segs.get(i), segs.get(j)) else { continue };
-                let mut ti = splits.get_mut(i).map(std::mem::take).unwrap_or_default();
-                let mut tj = splits.get_mut(j).map(std::mem::take).unwrap_or_default();
+                let mut ti = splits.get_mut(i).map(core::mem::take).unwrap_or_default();
+                let mut tj = splits.get_mut(j).map(core::mem::take).unwrap_or_default();
                 cross_split(si, sj, &mut ti, &mut tj, tol);
                 if let Some(x) = splits.get_mut(i) {
                     *x = ti;
@@ -537,7 +538,7 @@ pub fn boundary_at(entities: &[&Entity], pt: P2, blocks: Option<&Blocks>, within
     for (s, sp) in segs.iter().zip(&splits) {
         let mut ts = sp.clone();
         // `[...new Set(ts)].sort((p, q) => p - q)`: values are in 0…1
-        ts.sort_by(|p, q| p.partial_cmp(q).unwrap_or(std::cmp::Ordering::Equal));
+        ts.sort_by(|p, q| p.partial_cmp(q).unwrap_or(core::cmp::Ordering::Equal));
         ts.dedup_by(|a, b| a == b);
         let Some(&t0) = ts.first() else { continue };
         let mut prev = vertex(s[0] + (s[2] - s[0]) * t0, s[1] + (s[3] - s[1]) * t0, &mut verts);
@@ -605,11 +606,11 @@ pub fn boundary_at(entities: &[&Entity], pt: P2, blocks: Option<&Blocks>, within
         o.sort_by(|p, q| {
             let d = ang_of(*p) - ang_of(*q);
             if d < 0.0 {
-                std::cmp::Ordering::Less
+                core::cmp::Ordering::Less
             } else if d > 0.0 {
-                std::cmp::Ordering::Greater
+                core::cmp::Ordering::Greater
             } else {
-                std::cmp::Ordering::Equal
+                core::cmp::Ordering::Equal
             }
         });
     }

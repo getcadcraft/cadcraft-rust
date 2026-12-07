@@ -3,6 +3,7 @@
 //! Built once; items are found by box, by ray or by any test.
 
 /// Items per leaf.
+#[allow(unused_imports)]
 const LEAF: usize = 6;
 
 /// The tree. `boxes` holds 6 numbers per item: min x y z, max x y z.
@@ -171,7 +172,7 @@ impl BoxTree {
 
     /// `cb(i)` for every item whose box the ray o + t·d (0 ≤ t ≤ tmax) passes through; `tmax` is read as the walk goes
     /// (a nearest-hit search shortens it through the cell).
-    pub fn ray(&self, o: [f64; 3], d: [f64; 3], tmax: &std::cell::Cell<f64>, cb: impl FnMut(usize) -> bool) -> bool {
+    pub fn ray(&self, o: [f64; 3], d: [f64; 3], tmax: &core::cell::Cell<f64>, cb: impl FnMut(usize) -> bool) -> bool {
         let inv = [1.0 / d[0], 1.0 / d[1], 1.0 / d[2]];
         self.walk(
             |lo, hi| {
@@ -188,7 +189,7 @@ impl BoxTree {
                         continue;
                     }
                     if n > f {
-                        std::mem::swap(&mut n, &mut f);
+                        core::mem::swap(&mut n, &mut f);
                     }
                     if n > t0 {
                         t0 = n;
@@ -305,7 +306,7 @@ mod tests {
     #[test]
     fn ray_hits_the_boxes_it_crosses_and_stops() {
         let t = BoxTree::new(grid(10_000));
-        let tmax = std::cell::Cell::new(f64::INFINITY);
+        let tmax = core::cell::Cell::new(f64::INFINITY);
         let mut hits = Vec::new();
         // straight down onto (5.25, 7.25)
         t.ray([5.25, 7.25, 10.0], [0.0, 0.0, -1.0], &tmax, |i| {

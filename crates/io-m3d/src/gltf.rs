@@ -5,6 +5,7 @@
 //! offset is checked against its buffer, accessors are read in place (no copy: a "zeros" accessor without a buffer
 //! view costs nothing), node trees are visited at most 200 000 times and 64 deep.
 
+#[allow(unused_imports)]
 use cc_m3d::Model;
 use cc_m3d::json::Out;
 use cc_m3d::meshin::{PolyIn, mesh_def_in};

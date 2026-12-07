@@ -6,6 +6,7 @@
 //! Text positions: the JS works on UTF-16 strings, this on UTF-8 bytes. Every delimiter it looks for is ASCII, so
 //! the same cuts fall on the same characters.
 
+#[allow(unused_imports)]
 use crate::Res;
 use crate::i18n::{err, err_with, t};
 use crate::num::is_space;
@@ -266,7 +267,7 @@ pub fn parse_xml(text: &str, max_elements: usize) -> Res<Doc> {
             if let Some(tp) = top
                 && let (Some(el), Some(tx)) = (els.get_mut(tp), texts.get_mut(tp))
             {
-                el.text = std::mem::take(tx).concat();
+                el.text = core::mem::take(tx).concat();
             }
             pos = e.saturating_add(1);
             continue;
@@ -337,6 +338,7 @@ pub fn parse_xml(text: &str, max_elements: usize) -> Res<Doc> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

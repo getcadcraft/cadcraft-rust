@@ -7,7 +7,7 @@
 //!   primary := number | name | name '(' expr (',' expr)* ')' | '(' expr ')'
 //!
 //! Positions are UTF-16 indexes, as the JS reports them.
-
+#[allow(unused_imports)]
 use crate::i18n::{F, t, tf};
 use crate::jv;
 use serde_json::{Value, json};

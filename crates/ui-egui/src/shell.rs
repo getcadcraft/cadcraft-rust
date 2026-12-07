@@ -723,9 +723,10 @@ pub fn toolbar(ui: &mut egui::Ui, t: &Tokens, app: Color32, salt: &str, groups: 
             let r = Rect::from_min_size(Pos2::new(x, gr.top() + 26.0), Vec2::new(tw, 48.0));
             x += tw + TB_GAP;
             let id = ui.make_persistent_id((salt, gi, ti));
-            let mut resp = tool_button(ui, t, r, id, tool.icon, &tool.label, app, tool.on, tool.enabled);
+            let resp = tool_button(ui, t, r, id, tool.icon, &tool.label, app, tool.on, tool.enabled);
             if !tool.tip.is_empty() {
-                resp = resp.on_hover_text(&tool.tip);
+                // two-stage: the name at once, the full help after a moment (tips.rs)
+                crate::tips::two_stage(ui, &resp, id.with("tip"), &tool.label, &[], Some(&tool.id), &tool.tip);
             }
             out.push((tool.id.clone(), resp));
         }

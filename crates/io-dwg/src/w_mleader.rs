@@ -3,6 +3,7 @@
 //! Spec gap: up to R2004 the multileader's strings carry no closing NUL (the length is the character count).
 //! Spec gap: R2013+ MLEADERSTYLE has one more bit at the end (DXF 298).
 
+#[allow(unused_imports)]
 use crate::obj;
 use crate::util::usize_to_f64;
 use crate::value::{Obj, V};

@@ -3,22 +3,31 @@
 pub mod arrange;
 pub mod block;
 pub mod blockcopy;
+pub mod blockparams;
 pub mod clipcmd;
 pub mod cloud;
 pub mod corner;
 pub mod dim;
+pub mod dimassoc;
+pub mod dimsors;
 pub mod draw;
 pub mod draw2;
 pub mod flatview;
+pub mod gisimport;
 pub mod hatch;
 pub mod inquiry;
+mod layerfilters;
 pub mod layers;
+mod layerstates;
 pub mod layout;
 pub mod libplace;
 pub mod livecmd;
 pub mod modify;
+pub mod pack;
+pub mod pagesetup;
 pub mod param;
 pub mod pictures;
+pub mod plotstyles;
 pub mod publish;
 pub mod qselect;
 pub mod solid3d;
@@ -28,6 +37,7 @@ pub mod units;
 pub mod view;
 pub mod visedit;
 pub mod winset;
+pub mod xdata;
 pub mod xref;
 
 use crate::engine::Ctx;
@@ -145,6 +155,12 @@ pub static COMMANDS: &[CmdDef] = &[
     def("DIMANGULAR", &["DAN", "DIMANG"], |c| Box::pin(dim::dimangular(c))),
     def("DIMCONTINUE", &["DCO", "DIMCONT"], |c| Box::pin(dim::chain(c, false))),
     def("DIMBASELINE", &["DBA", "DIMBASE"], |c| Box::pin(dim::chain(c, true))),
+    def("DIMREASSOCIATE", &["DRE", "DIMREASSOC"], |c| Box::pin(dimassoc::dimreassociate(c))),
+    def("DIMDISASSOCIATE", &["DDA", "DIMDISASSOC"], |c| Box::pin(dimassoc::dimdisassociate(c))),
+    def("DIMTEDIT", &["DIMTED"], |c| Box::pin(dim::dimtedit(c))),
+    def("DIMSPACE", &[], |c| Box::pin(dimsors::dimspace(c))),
+    def("DIMJOGGED", &["DJO", "JOG"], |c| Box::pin(dimsors::dimjogged(c))),
+    def("DIMBREAK", &["DBREAK"], |c| Box::pin(dimsors::dimbreak(c))),
     quiet(def("DIMSCALE", &[], |c| Box::pin(dim::dimvar(c, "DIMSCALE")))),
     quiet(def("DIMTXT", &[], |c| Box::pin(dim::dimvar(c, "DIMTXT")))),
     quiet(def("DIMASZ", &[], |c| Box::pin(dim::dimvar(c, "DIMASZ")))),
@@ -178,6 +194,9 @@ pub static COMMANDS: &[CmdDef] = &[
     CmdDef { no_repeat: true, ..def("BVSTATE", &["BVS"], |c| Box::pin(visedit::bvstate(c))) },
     def("BVHIDE", &["BVH"], |c| Box::pin(visedit::bvhide(c))),
     def("BVSHOW", &["BVSH"], |c| Box::pin(visedit::bvshow(c))),
+    quiet(def("BPARAMS", &["BPM", "BLOCKPARAMS"], |c| Box::pin(blockparams::bparams_cmd(c)))),
+    quiet(def("-BPARAMS", &[], |c| Box::pin(blockparams::bparams_line(c)))),
+    quiet(def("PBLOCK", &["PARAMBLOCK", "PBK"], |c| Box::pin(blockparams::pblock(c)))),
     def("INSERT", &["I", "DDINSERT"], |c| Box::pin(block::insert(c))),
     // ---- pcommands.js: constraints and parameters (M4.23)
     def("GCHORIZONTAL", &[], |c| Box::pin(param::gc(c, "GCHORIZONTAL"))),
@@ -210,6 +229,14 @@ pub static COMMANDS: &[CmdDef] = &[
     quiet(def("SWBOUT", &["SWMACRO"], |c| Box::pin(param::swbout(c)))),
     quiet(def("LIBRARY", &["LIB"], |c| Box::pin(block::library(c)))),
     def("LAYISO", &[], |c| Box::pin(layers::layiso(c))),
+    quiet(def("LAYERSTATE", &["LAS"], |c| Box::pin(layerstates::layerstate(c)))),
+    quiet(def("PAGESETUP", &["PSETUP"], |c| Box::pin(pagesetup::pagesetup(c)))),
+    quiet(def("PLOTSTYLES", &["STYLESMANAGER", "PSTABLES"], |c| Box::pin(plotstyles::plotstyles(c)))),
+    def("LAYERFILTER", &["LF"], |c| Box::pin(layerfilters::layerfilter(c))),
+    quiet(def("-LAYERSTATE", &[], |c| Box::pin(layerstates::layerstate_line(c)))),
+    quiet(def("XDLIST", &["XDL"], |c| Box::pin(xdata::xdlist(c)))),
+    CmdDef { no_repeat: true, ..def("XDATA", &[], |c| Box::pin(xdata::xdata(c))) },
+    quiet(def("REGAPP", &[], |c| Box::pin(xdata::regapp(c)))),
     quiet(def("LAYUNISO", &[], |c| Box::pin(layers::layuniso(c)))),
     def("LAYOFF", &[], |c| Box::pin(layers::by_pick(c, "LAYOFF", false, "layoff"))),
     def("LAYFRZ", &[], |c| Box::pin(layers::by_pick(c, "LAYFRZ", true, "layfrz"))),
@@ -294,6 +321,8 @@ pub static COMMANDS: &[CmdDef] = &[
     quiet(def("APPLOAD", &["AP"], |c| Box::pin(crate::lisp::appload(c)))),
     quiet(def("_LISPLOAD", &[], |c| Box::pin(crate::lisp::lispload(c)))),
     quiet(def("_LISPEVAL", &[], |c| Box::pin(crate::lisp::lispeval(c)))),
+    quiet(def("ETRANSMIT", &["ARCHIVE", "ETR"], |c| Box::pin(pack::etransmit(c)))),
+    quiet(def("GISIMPORT", &["GIS", "SHPIN"], |c| Box::pin(gisimport::gisimport(c)))),
     quiet(def("ALIASEDIT", &[], |c| Box::pin(crate::lisp::aliasedit(c)))),
     quiet(def("REINIT", &[], |c| Box::pin(crate::lisp::reinit(c)))),
     def("DELBLOCKS", &[], |c| Box::pin(crate::lisp::delblocks::delblocks(c))),
@@ -338,4 +367,115 @@ pub fn lookup(name: &str) -> Option<&'static CmdDef> {
 /// The names (for the CLI and tests).
 pub fn names() -> Vec<&'static str> {
     COMMANDS.iter().map(|c| c.name).collect()
+}
+
+/// How a command matched a typed prefix, best first. The order is what a pick-list should show: an exact name,
+/// then an exact alias (the letters the person typed *are* the command), then a name that starts with the prefix,
+/// then an alias that does, then anywhere in the name, then anywhere in an alias.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Match {
+    Name,
+    Alias,
+    NameStart,
+    AliasStart,
+    NameAnywhere,
+    AliasAnywhere,
+}
+
+/// The commands a typed prefix could mean, best match first (`SER122`: the command line's suggestions). The prefix
+/// is normalised as [`lookup`] normalises a name - trimmed, upper-cased, a leading `- . ' _` ignored - so what the list
+/// offers is what the line would accept. A name starting with `_` is hidden unless the prefix does too, the same way
+/// `lookup` only finds it by its exact name.
+///
+/// Empty prefix: nothing (a suggestion list under an empty line would be the whole catalogue).
+pub fn suggest(prefix: &str, limit: usize) -> Vec<(&'static CmdDef, Match)> {
+    let raw = cc_cad::js::trim(prefix);
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    let upper = raw.to_uppercase();
+    let hidden = upper.starts_with('_');
+    let u = upper.trim_start_matches(['_', '.', '\'', '-']);
+    if u.is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<(&'static CmdDef, Match)> = Vec::new();
+    for c in COMMANDS {
+        if c.name.starts_with('_') && !hidden {
+            continue;
+        }
+        let m = if c.name == u {
+            Match::Name
+        } else if c.aliases.contains(&u) {
+            Match::Alias
+        } else if c.name.starts_with(u) {
+            Match::NameStart
+        } else if c.aliases.iter().any(|a| a.starts_with(u)) {
+            Match::AliasStart
+        } else if u.len() >= 2 && c.name.contains(u) {
+            Match::NameAnywhere
+        } else if u.len() >= 2 && c.aliases.iter().any(|a| a.contains(u)) {
+            Match::AliasAnywhere
+        } else {
+            continue;
+        };
+        out.push((c, m));
+    }
+    // a stable sort by (match kind, name): the exact ones first, then alphabetical, which is a list a person can
+    // learn rather than one that moves with the table's order
+    out.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.name.cmp(b.0.name)));
+    out.truncate(limit);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The suggestions' names, for a failure message (`CmdDef` has no `Debug`).
+    fn names_of(v: &[(&'static CmdDef, Match)]) -> Vec<&'static str> {
+        v.iter().map(|(c, _)| c.name).collect()
+    }
+
+    /// The list offers what the line would accept, best first: an exact alias first (it *is* the command), then names
+    /// that start with the prefix, then the rest.
+    #[test]
+    fn a_prefix_suggests_the_commands_the_line_would_accept_best_first() {
+        let co = suggest("co", 8);
+        assert_eq!(co.first().map(|(c, _)| c.name), Some("COPY"), "CO is COPY's alias: {:?}", names_of(&co));
+        assert_eq!(co.first().map(|(_, m)| *m), Some(Match::Alias));
+        // LI is LIST's own alias, so the letters typed *are* that command and it comes before LINE, which only
+        // starts with them - the rule the dialog shows a person
+        let li = suggest("li", 8);
+        assert_eq!(li.first().map(|(c, m)| (c.name, *m)), Some(("LIST", Match::Alias)), "{:?}", names_of(&li));
+        assert!(li.iter().any(|(c, m)| c.name == "LINE" && *m == Match::NameStart), "{:?}", names_of(&li));
+        // every suggestion is a command `lookup` resolves by its own name
+        for (c, _) in &co {
+            assert_eq!(lookup(c.name).map(|l| l.name), Some(c.name));
+        }
+    }
+
+    /// Case, spaces and the `-` prefix are the line's own normalisation, so "  qse " suggests QSELECT.
+    #[test]
+    fn a_prefix_is_normalised_the_way_a_name_is() {
+        let s = suggest("  qse ", 5);
+        assert_eq!(s.first().map(|(c, _)| c.name), Some("QSELECT"), "{:?}", names_of(&s));
+        // the leading `-` is the line's own prefix, so the LAY* family it names is offered under it
+        // 20: the family is nine commands now (LAYERSTATE joined it), so a screenful is not the whole list
+        assert!(suggest("-lay", 20).iter().any(|(c, _)| c.name == "LAYOUT"), "{:?}", names_of(&suggest("-lay", 20)));
+        // an empty prefix has no list, and a hidden `_NAME` is not offered unasked
+        assert!(suggest("", 5).is_empty());
+        assert!(suggest("   ", 5).is_empty());
+        assert!(!suggest("lispl", 20).iter().any(|(c, _)| c.name.starts_with('_')), "a hidden name was offered");
+        assert!(suggest("_lis", 20).iter().any(|(c, _)| c.name == "_LISPLOAD"), "typing the underscore must find it");
+    }
+
+    /// The limit is a limit, and short prefixes cannot flood the list with a one-letter "anywhere" match.
+    #[test]
+    fn the_list_is_bounded_and_short_prefixes_only_match_the_start() {
+        assert_eq!(suggest("d", 100).len().min(100), suggest("d", 100).len());
+        assert!(suggest("dim", 4).len() <= 4);
+        // "e" only matches names and aliases that start with it, not every command with an e inside
+        assert!(suggest("e", 100).iter().all(|(_, m)| *m <= Match::AliasStart), "{:?}", names_of(&suggest("e", 100)));
+    }
 }

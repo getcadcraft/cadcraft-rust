@@ -2,7 +2,7 @@
 //! 1:100), only those that are a preset; the most frequent wins, one written after "SCALE" counts double. The JS
 //! regular expressions are matched by a small backtracking matcher over UTF-16 code units with the JS semantics
 //! (leftmost match, greedy quantifiers, ordered alternation, ASCII `\d` / `\b`, JS `\s`, `i` = ASCII case folding).
-
+#[allow(unused_imports)]
 use crate::jv;
 use crate::units::{PRESETS, Preset};
 

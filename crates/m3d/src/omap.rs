@@ -4,8 +4,9 @@
 //!
 //! [`IdMap`] is keyed by JS numbers (f64, compared with SameValueZero: −0 and +0 are one key), [`OMap`] by strings.
 
+#[allow(unused_imports)]
+use core::hash::{BuildHasherDefault, Hash, Hasher};
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hash, Hasher};
 
 /// A small, fast, deterministic hasher for the kernel's maps of ids: FxHash's mixing, then murmur3's finaliser (the
 /// keys are often f64 bit patterns, whose low bits are all zero for whole numbers: without the finaliser every such
@@ -311,7 +312,7 @@ impl<K: Hash + Eq + Clone, V> OMap<K, V> {
     }
     pub fn get<Q>(&self, k: &Q) -> Option<&V>
     where
-        K: std::borrow::Borrow<Q>,
+        K: core::borrow::Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
         let i = *self.index.get(k)?;
@@ -319,7 +320,7 @@ impl<K: Hash + Eq + Clone, V> OMap<K, V> {
     }
     pub fn get_mut<Q>(&mut self, k: &Q) -> Option<&mut V>
     where
-        K: std::borrow::Borrow<Q>,
+        K: core::borrow::Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
         let i = *self.index.get(k)?;
@@ -327,7 +328,7 @@ impl<K: Hash + Eq + Clone, V> OMap<K, V> {
     }
     pub fn has<Q>(&self, k: &Q) -> bool
     where
-        K: std::borrow::Borrow<Q>,
+        K: core::borrow::Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
         self.index.contains_key(k)
@@ -346,7 +347,7 @@ impl<K: Hash + Eq + Clone, V> OMap<K, V> {
     /// `map.delete(k)` → the value it held.
     pub fn delete<Q>(&mut self, k: &Q) -> Option<V>
     where
-        K: std::borrow::Borrow<Q>,
+        K: core::borrow::Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
         let i = self.index.remove(k)?;

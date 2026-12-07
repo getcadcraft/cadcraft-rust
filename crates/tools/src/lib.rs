@@ -10,5 +10,3 @@
     clippy::unreachable,
     clippy::indexing_slicing
 )]
-
-// Built from milestone M3 on (docs/roadmap.md).

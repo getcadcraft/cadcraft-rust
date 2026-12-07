@@ -10,6 +10,7 @@
 //!
 //! `clipFromFilter` / `filterOf` (the SPATIAL_FILTER a file keeps) live with the readers and savers in cc-io-cad.
 
+#[allow(unused_imports)]
 use cc_cad::entity::{Entity, Geo, Obj};
 use cc_geom::P2;
 use serde_json::Value;
@@ -227,7 +228,7 @@ pub fn clip_ring(l: &[f64], poly: &[P2]) -> Option<Vec<f64>> {
             break;
         }
         let (Some(&a), Some(&b)) = (poly.get(i), poly.get((i + 1) % n)) else { break };
-        let inp = std::mem::take(&mut pts);
+        let inp = core::mem::take(&mut pts);
         let m = inp.len();
         for k in 0..m {
             let (Some(&q0), Some(&q1)) = (inp.get(k), inp.get((k + 1) % m)) else { break };

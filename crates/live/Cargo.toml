@@ -30,10 +30,12 @@ rand_core = { version = "=0.6.4", default-features = false }
 # snapshots over 64 KB travel deflated (zlib, as CompressionStream("deflate") in live-client.js)
 miniz_oxide = "0.8"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# the LAN WebSocket's accept key (ws.rs) and the OS's randomness (keys, tokens, codes)
+# randomness and the WebSocket accept key are needed by the crypto half on every target (getrandom has a serenity
+# backend in ports/serenity/vendor); only the socket work is host-only for now.
 sha1 = { version = "=0.10.6", default-features = false }
-getrandom = "0.3"
+getrandom = { version = "0.3", features = ["wasm_js"] }
+
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "serenity")))'.dependencies]
 # mDNS (mdns.rs): SO_REUSEADDR / SO_REUSEPORT so the advertisement shares port 5353 with the OS's own responder
 socket2 = { version = "=0.5.9", features = ["all"] }
 

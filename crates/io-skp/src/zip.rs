@@ -10,7 +10,7 @@
 //! entry's compressed bytes (1032:1), so a lying size field cannot make us allocate. Entry names are only used as
 //! lookup keys (nothing is written to disk), so a name with `..` cannot escape anything; vff.rs normalises the paths
 //! a material points at and refuses ones that climb out of the archive.
-
+#[allow(unused_imports)]
 use std::borrow::Cow;
 use std::collections::HashMap;
 

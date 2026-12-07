@@ -496,7 +496,7 @@ impl Ws3d {
             tri_face: Vec::new(),
             ftree: BoxTree::new(Vec::new()),
             etree,
-            boxes: std::cell::RefCell::new(std::collections::HashMap::new()),
+            boxes: core::cell::RefCell::new(std::collections::HashMap::new()),
         }
     }
 

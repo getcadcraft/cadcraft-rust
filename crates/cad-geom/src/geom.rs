@@ -4,6 +4,7 @@
 //! a1, a1 > a0, sweep ≤ 2π). Snaps, picking, intersections, trim and extend all work on primitives. Angles are
 //! radians; world Y points up.
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::Block;
 use cc_cad::entity::{Arc, Color, Entity, Geo, Insert, Line, Obj, Text, Vertex, num};
@@ -14,8 +15,8 @@ use serde_json::Value;
 
 use crate::font::advance;
 
-pub const TAU: f64 = std::f64::consts::PI * 2.0;
-pub const PI: f64 = std::f64::consts::PI;
+pub const TAU: f64 = core::f64::consts::PI * 2.0;
+pub const PI: f64 = core::f64::consts::PI;
 pub const EPS: f64 = 1e-9;
 /// The stand-in half length of construction lines (DR.6).
 pub const FAR: f64 = 1e9;
@@ -216,7 +217,7 @@ pub fn bulge_arc(pp: P2, q: P2, b: f64) -> Prim {
     let mut a0 = (pp.y - cy).jatan2(pp.x - cx);
     let mut a1 = (q.y - cy).jatan2(q.x - cx);
     if b < 0.0 {
-        std::mem::swap(&mut a0, &mut a1);
+        core::mem::swap(&mut a0, &mut a1);
     }
     a0 = norm_angle(a0);
     a1 = norm_angle(a1);
@@ -332,7 +333,7 @@ pub fn clip_infinite(q: P2, d: P2, rect: &Bounds, ray: bool) -> Option<(f64, f64
         let mut a = (lo - v) / qq;
         let mut b = (hi - v) / qq;
         if a > b {
-            std::mem::swap(&mut a, &mut b);
+            core::mem::swap(&mut a, &mut b);
         }
         t0 = js::max(t0, a);
         t1 = js::min(t1, b);

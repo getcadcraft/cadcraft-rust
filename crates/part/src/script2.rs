@@ -1,6 +1,7 @@
 //! Stage-2 ops for the call-script runner (mirrors `forks/tools/pcdiff/ops-stage2.mjs`): the `.pcscript` reader and
 //! writer, parameter uses, the sketch tools, curve intersection and the vector helpers.
 
+#[allow(unused_imports)]
 use crate::js;
 use crate::jv;
 use crate::script::num_arg;

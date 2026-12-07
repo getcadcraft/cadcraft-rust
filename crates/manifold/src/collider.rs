@@ -6,7 +6,7 @@
 //! (child 1 before child 2, the second saved on an explicit stack). Queries run in index order, as the sequential
 //! (MANIFOLD_PAR=OFF) build does.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::linalg::{Box3, V3, la_max, la_min};
 use crate::util::{Fault, Get, GetMut, R, ix};
 

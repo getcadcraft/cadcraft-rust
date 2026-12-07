@@ -3,6 +3,7 @@
 //! (`$NaN` / `$Inf` for non-finite numbers, absent keys for undefined). `cadcraft-cli cadgeom <cases.json>` runs a
 //! file of them.
 
+#[allow(unused_imports)]
 use cc_cad::entity::{Color, Entity, Obj, num, pt};
 use cc_cad::i18n::Lookup;
 use cc_cad::{Block, Doc, js};
@@ -394,7 +395,7 @@ pub fn run_case(name: &str, a: &Value, lookup: Lookup) -> Value {
             d.set_space(g(a, "space").and_then(Value::as_str));
             let list = d.all();
             let fz = a.get("frozenVp").map(Entity::from_value).and_then(|vp| frozen_set(&vp));
-            let opts = WalkOpts { m: g(a, "m").map(|v| m6(Some(v))), plot: b_(a, "plot"), frozen: fz.as_ref(), max_dashes: None };
+            let opts = WalkOpts { m: g(a, "m").map(|v| m6(Some(v))), plot: b_(a, "plot"), frozen: fz.as_ref(), max_dashes: None, object_style: None };
             let mut rec = Recorder { calls: Vec::new(), mask: b_(a, "mask"), infinite: b_(a, "infinite") };
             walk(&d, &list, &mut rec, &opts);
             json!({ "calls": rec.calls, "key": frozen_key(fz.as_ref()) })

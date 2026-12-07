@@ -1,7 +1,7 @@
 //! `units.js` — lengths, scales and money. The canonical length is the FOOT (areas in square feet); PDF user space is
 //! 72 units per inch (× /UserUnit), so a sheet's scale is `ftPerUnit`. Unit rates are integers in 1/10000 $, extended
 //! amounts integer cents, waste integer basis points.
-
+#[allow(unused_imports)]
 use crate::i18n::{t, tf};
 use crate::jv as jsm;
 
@@ -704,7 +704,7 @@ pub fn parse_pitch(text: &str) -> Result<f64, String> {
             if !(0.0..85.0).contains(&a) {
                 return Err("pitch.err.angle".into());
             }
-            return Ok(libm::tan(a * std::f64::consts::PI / 180.0) * 12.0);
+            return Ok(libm::tan(a * core::f64::consts::PI / 180.0) * 12.0);
         }
         // ^num (?:\s*(?::|\/|in)\s*(\d+(?:\.\d+)?))? $
         let rise = crate::jv::parse_float(s.get(..nl).unwrap_or(""));

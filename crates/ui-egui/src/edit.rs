@@ -9,8 +9,8 @@ use std::rc::Rc;
 
 use cc_cad::Doc;
 use cc_cad::entity::Entity;
-use cc_cad_geom::geom::{Bounds, intersect, prims};
-use cc_cad_geom::pick::{Snap, dist_to_entity, entity_bounds, in_window, snap_points, valid_bounds};
+use cc_cad_geom::geom::Bounds;
+use cc_cad_geom::pick::{Snap, dist_to_entity, entity_bounds, in_window, valid_bounds};
 use cc_engine::prompt::Kind;
 use cc_engine::{Engine, Host, Lang};
 use cc_geom::P2;
@@ -45,23 +45,16 @@ const LOG_LINES: usize = 200;
 pub const SNAP_KINDS: &[&str] = &["end", "mid", "cen", "quad", "int", "perp", "node", "ins"];
 
 /// view.js SNAP_PRIORITY
-fn snap_priority(kind: &str) -> u8 {
-    match kind {
-        "end" | "int" | "node" => 0,
-        "mid" | "cen" | "ins" => 1,
-        "quad" | "perp" | "tan" => 2,
-        "near" => 9,
-        "cloud" => 3,
-        _ => 5,
-    }
-}
-
 /// The host's side of the engine: what the UI shows and what the commands read back.
 #[derive(Default)]
 pub struct HostState {
     pub cursor: Option<P2>,
     pub shift: bool,
     pub selection: Vec<u64>,
+    /// Settings › Selection cycling is "List": a click on overlapping objects shows the list (0.12.1 ccCycleList)
+    pub cycle_list: bool,
+    /// BPARAMS handed a block (and a reference) to the Parameters manager
+    pub bp_open: Option<(String, Option<u64>)>,
     pub preview: Vec<Entity>,
     pub log: VecDeque<String>,
     pub prompt: String,
@@ -74,6 +67,10 @@ pub struct HostState {
     pub props_open: Option<bool>,
     /// PLOT asked for the Plot dialog
     pub plot_open: bool,
+    /// LAYERSTATE asked for the Layer states dialog (the engine hands the command over)
+    pub layer_states_open: bool,
+    /// PAGESETUP asked for the named page setups dialog
+    pub pagesetup_open: bool,
     /// _PLOTWIN picked a window (Some(None): cancelled) — the dialog opens again
     pub plot_window: Option<Option<Bounds>>,
     /// pick tolerance in drawing units (6 px at the current zoom)
@@ -191,67 +188,40 @@ pub fn pick(doc: &Doc, p: P2, tol: f64) -> Option<u64> {
     best
 }
 
+/// Every object under a point, nearest first (0.12.1 selection cycling: `Host::pick_all`). Only editable objects of the
+/// open space, as [`pick`] does, and a point counts at most once.
+pub fn pick_all(doc: &Doc, p: P2, tol: f64) -> Vec<u64> {
+    let mut hits: Vec<(f64, u64)> = Vec::new();
+    for e in doc.entities() {
+        if !doc.editable(e) {
+            continue;
+        }
+        let b = entity_bounds(e, Some(&doc.blocks));
+        if valid_bounds(&b) && (p.x < b.min_x - tol || p.x > b.max_x + tol || p.y < b.min_y - tol || p.y > b.max_y + tol) {
+            continue;
+        }
+        let d = dist_to_entity(e, p, Some(&doc.blocks));
+        if d <= tol
+            && let Some(id) = e.id
+        {
+            hits.push((d, id));
+        }
+    }
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    hits.into_iter().map(|(_, id)| id).collect()
+}
+
 /// view.js `pickWindow`.
 pub fn pick_window(doc: &Doc, w: &Bounds, crossing: bool) -> Vec<u64> {
     doc.entities().filter(|e| doc.editable(e) && in_window(e, w, crossing, Some(&doc.blocks))).filter_map(|e| e.id).collect()
 }
 
 /// view.js `snap`: the best object snap within `r` drawing units of `p`.
+use cc_cad_geom::pick::snap_priority;
+
 pub fn snap(doc: &Doc, p: P2, r: f64, kinds: &[&str], base: Option<P2>) -> Option<Snap> {
-    let mut nearby: Vec<&Entity> = Vec::new();
-    for e in doc.entities() {
-        if !doc.visible(e) {
-            continue;
-        }
-        let b = entity_bounds(e, Some(&doc.blocks));
-        let far = if valid_bounds(&b) {
-            p.x < b.min_x - r || p.x > b.max_x + r || p.y < b.min_y - r || p.y > b.max_y + r
-        } else {
-            dist_to_entity(e, p, None) > r
-        };
-        if far {
-            continue;
-        }
-        nearby.push(e);
-        if nearby.len() > 400 {
-            break;
-        }
-    }
-    let mut best: Option<(Snap, u8, f64)> = None;
-    let mut consider = |c: Snap| {
-        let d = (c.x - p.x).hypot(c.y - p.y);
-        if d.is_nan() || d > r {
-            return;
-        }
-        let pr = snap_priority(c.kind);
-        if best.as_ref().is_none_or(|(_, bp, bd)| pr < *bp || (pr == *bp && d < *bd)) {
-            best = Some((c, pr, d));
-        }
-    };
-    for e in &nearby {
-        for c in snap_points(e, p, r, kinds, Some(&doc.blocks), base) {
-            consider(c);
-        }
-    }
-    if kinds.contains(&"int") && nearby.len() > 1 {
-        let ps: Vec<Vec<cc_cad_geom::geom::Prim>> = nearby
-            .iter()
-            .take(60)
-            .map(|e| prims(e, Some(&doc.blocks)).into_iter().filter(|q| !q.boxed && cc_cad_geom::geom::dist_to_prim(q, p) <= r).collect())
-            .collect();
-        for (i, a) in ps.iter().enumerate() {
-            for b in ps.iter().skip(i.saturating_add(1)) {
-                for qa in a {
-                    for qb in b {
-                        for x in intersect(qa, qb, false, false) {
-                            consider(Snap { kind: "int", x: x.x, y: x.y, defer: None });
-                        }
-                    }
-                }
-            }
-        }
-    }
-    best.map(|(s, _, _)| s)
+    // one implementation for every frontend: cc_cad_geom::pick::snap_best is where the ranking lives
+    cc_cad_geom::pick::snap_best(doc, p, r, kinds, base)
 }
 
 struct UiHost(Rc<RefCell<HostState>>);
@@ -290,6 +260,12 @@ impl Host for UiHost {
     }
     fn pick_at(&self, doc: &Doc, p: P2) -> Option<u64> {
         pick(doc, p, self.0.borrow().pick_tol)
+    }
+    fn pick_all(&self, doc: &Doc, p: P2) -> Vec<u64> {
+        pick_all(doc, p, self.0.borrow().pick_tol)
+    }
+    fn selection_cycling(&self) -> bool {
+        self.0.borrow().cycle_list
     }
     fn pick_window(&self, doc: &Doc, w: &Bounds, crossing: bool) -> Vec<u64> {
         pick_window(doc, w, crossing)
@@ -373,6 +349,18 @@ impl Host for UiHost {
     }
     fn plot(&mut self) -> bool {
         self.0.borrow_mut().plot_open = true;
+        true
+    }
+    fn layer_states(&mut self, _focus: Option<String>) -> bool {
+        self.0.borrow_mut().layer_states_open = true;
+        true
+    }
+    fn page_setup(&mut self) -> bool {
+        self.0.borrow_mut().pagesetup_open = true;
+        true
+    }
+    fn block_params(&mut self, name: &str, reference: Option<u64>) -> bool {
+        self.0.borrow_mut().bp_open = Some((name.to_string(), reference));
         true
     }
     fn plot_window(&mut self, w: Option<Bounds>) {
@@ -807,6 +795,13 @@ impl Editor {
             }
         }
         self.refresh_prompt();
+    }
+
+    /// Every object under a world point (the cycling list's rows).
+    pub fn pick_all(&self, p: P2, px_per_unit: f64) -> Vec<u64> {
+        let tol = self.hs.borrow().pick_tol.max(1e-9);
+        let _ = px_per_unit;
+        pick_all(&self.eng.doc(), p, tol)
     }
 
     /// Can a press and drag select now (cadcraft.js canSelectNow: "Select objects" waits, or no command runs)?

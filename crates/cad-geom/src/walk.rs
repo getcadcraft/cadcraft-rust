@@ -6,6 +6,7 @@
 //! A clipped reference (XCLIP) draws its contents through [`crate::xclip::ClipOut`]; a picture's frame reports the
 //! picture to [`WalkOut::picture`] and its name text is left out once the drawing has the picture's file (M4.18–M4.19).
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use std::borrow::Cow;
 
@@ -65,6 +66,11 @@ pub trait WalkOut {
     /// A picture (`out.picture`, pictures.js): its placement and frame after the transform. The frame also comes as a
     /// stroke, and the file's name as text while the file is not loaded.
     fn picture(&mut self, _p: &PicOut) {}
+    /// The drawing layer the following output belongs to (plot.js's `out.layer`, ORS3.3: PDF layers). A block's object
+    /// reports its own layer, with layer `0` taking the reference's layer.
+    fn layer(&mut self, _name: &str) {}
+    /// The named plot style the object takes (`CADCRAFT_PSTYLE`; '' = its layer's, ORS3.2) — reported with `layer`.
+    fn style(&mut self, _name: &str) {}
 }
 
 /// What `out.picture` gets: `{ file, place: {x, y, ux, uy, vx, vy, w, h}, clip: [x, y, …] (its frame), alpha }`.
@@ -183,7 +189,7 @@ pub fn frozen_set(vp: &Entity) -> Option<Frozen> {
     Some(Frozen { names, ovr })
 }
 
-fn cmp16(a: &str, b: &str) -> std::cmp::Ordering {
+fn cmp16(a: &str, b: &str) -> core::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
@@ -235,7 +241,7 @@ pub fn frozen_key(set: Option<&Frozen>) -> String {
     if let Some(ovr) = &s.ovr {
         let mut list = ovr.clone();
         list.sort_by(
-            |a, b| if cmp16(&a.0, &b.0) == std::cmp::Ordering::Less { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater },
+            |a, b| if cmp16(&a.0, &b.0) == core::cmp::Ordering::Less { core::cmp::Ordering::Less } else { core::cmp::Ordering::Greater },
         );
         let arr = Value::Array(list.into_iter().map(|(k, v)| Value::Array(vec![Value::String(k), Value::Object(v)])).collect());
         out.push('\u{1}');
@@ -253,6 +259,8 @@ pub struct WalkOpts<'a> {
     /// display only (not in the JS): an object whose linetype would make more dashes than this draws continuous
     /// (None = the JS rule: up to 20 000 per run)
     pub max_dashes: Option<f64>,
+    /// the object's named plot style, for an output that prints by style (None: the walk does not ask)
+    pub object_style: Option<fn(&Entity) -> Option<String>>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -270,6 +278,8 @@ struct Walker<'a> {
     ltscale: f64,
     patterns: Vec<(String, Option<Vec<f64>>)>,
     max_dashes: Option<f64>,
+    /// the object's named plot style (None: the walk does not ask)
+    object_style: Option<fn(&Entity) -> Option<String>>,
     /// entities visited so far (nested inserts count each time they are drawn)
     visits: usize,
 }
@@ -370,6 +380,18 @@ impl Walker<'_> {
         let lw = resolve_lw(&self.layers, e, blk.lw, parent);
         let tr = self.tr_of(e, blk.tr, parent);
         let o = opts_of(tr);
+        // a plain object's layer and named plot style, before what it draws (plot.js `one`); a reference, dimension or
+        // multileader sets them through its parts, as the reference does
+        if !matches!(e.geo, Geo::Insert(_) | Geo::Dim(_) | Geo::Mleader(_)) {
+            let ln = match (e.layer.as_deref(), parent) {
+                (Some("0"), Some(p)) if !p.is_empty() => p,
+                (l, _) => l.unwrap_or(""),
+            };
+            out.layer(ln);
+            if let Some(f) = self.object_style {
+                out.style(&f(e).unwrap_or_default());
+            }
+        }
         let pp = |x: f64, y: f64| match mm {
             Some(m) => m_apply(m, p(x, y)),
             None => p(x, y),
@@ -588,7 +610,7 @@ fn override_layers<'a>(doc: &'a Doc, frozen: Option<&Frozen>) -> Cow<'a, Layers>
 }
 
 /// Draw `entities` (of `doc`) into `out`.
-pub fn walk<E: std::borrow::Borrow<Entity>>(doc: &Doc, entities: &[E], out: &mut dyn WalkOut, opts: &WalkOpts) {
+pub fn walk<E: core::borrow::Borrow<Entity>>(doc: &Doc, entities: &[E], out: &mut dyn WalkOut, opts: &WalkOpts) {
     let ltscale = match doc.meta.get("ltscale") {
         Some(v) if js::to_number(v) > 0.0 => js::to_number(v),
         _ => 1.0,
@@ -601,6 +623,7 @@ pub fn walk<E: std::borrow::Borrow<Entity>>(doc: &Doc, entities: &[E], out: &mut
         ltscale,
         patterns: Vec::new(),
         max_dashes: opts.max_dashes,
+        object_style: opts.object_style,
         visits: 0,
     };
     let m = opts.m;

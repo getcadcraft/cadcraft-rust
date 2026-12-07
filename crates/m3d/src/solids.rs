@@ -1,5 +1,6 @@
 //! Solids (0.4 M21): why a definition is not a solid, fixing the simple cases, and its volume.
 
+#[allow(unused_imports)]
 use crate::def::*;
 use crate::edges::{reface, remove_loose_verts};
 use crate::js;

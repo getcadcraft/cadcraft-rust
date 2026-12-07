@@ -6,6 +6,7 @@
 //! `_` are private and `plain()` skips them), `h` holds `rec._h` (handle references as absolute numbers).
 //! The common fields the JS reader keeps on the record itself are typed fields here.
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::bits::{BitReader, Codepage, DwgError, Res, err, read_mcu, read_ms};

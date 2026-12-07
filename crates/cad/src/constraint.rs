@@ -1,6 +1,7 @@
 //! A constraint (gcons.js) as the drawing keeps it (gcons.js: a plain object `{ id, type, refs: [{ e, k }], …type fields }`,
 //! its keys in the order the JS made them, so files and snapshots spell it the same) and a typed view for reading.
 
+#[allow(unused_imports)]
 use serde_json::{Map, Value, json};
 
 /// `{ e: entityId, k }`

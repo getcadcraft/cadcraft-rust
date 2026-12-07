@@ -13,6 +13,9 @@ use serde_json::Value;
 
 pub static CADCRAFT: Catalog =
     Catalog::new(include_str!("../../../assets/lang/cadcraft/en.json"), include_str!("../../../assets/lang/cadcraft/es-MX.json"));
+/// The words the 0.12.1 forward-port prints that 0.5 never had (layer states are the first); laid over the frozen 0.5
+/// catalog at run time, so the 0.5 files stay unchanged.
+pub static CADCRAFT_0121: Catalog = Catalog::new(include_str!("../../../assets/lang/cadcraft/0.12.1/en.json"), "{}");
 pub static MODELCRAFT: Catalog =
     Catalog::new(include_str!("../../../assets/lang/modelcraft/en.json"), include_str!("../../../assets/lang/modelcraft/es-MX.json"));
 pub static BIMCRAFT: &Catalog = &cc_bim::draw::tr::CATALOG;
@@ -79,13 +82,25 @@ pub fn shell(key: &str, vars: &[(&str, String)]) -> String {
     t(&SHELL, key, vars)
 }
 
+/// CadCraft's catalog for a language: the frozen 0.5 file with [`CADCRAFT_0121`]'s strings laid over it (0.12.1's
+/// additions; a key the 0.5 file has keeps its 0.5 text).
+pub fn cadcraft_merged(l: Locale) -> Value {
+    let mut v = CADCRAFT.merged(l);
+    if let Some(map) = v.as_object_mut() {
+        for (k, text) in CADCRAFT_0121.en() {
+            map.insert(k.clone(), text.clone());
+        }
+    }
+    v
+}
+
 /// CadCraft's catalog as the engine takes it (`cc_engine::Lang`), in the language now (built once per language).
 pub fn cad_lang() -> cc_engine::Lang {
     static EN: OnceLock<cc_engine::Lang> = OnceLock::new();
     static ES: OnceLock<cc_engine::Lang> = OnceLock::new();
     let l = cc_lang::locale();
     let cell = if l == Locale::EsMx { &ES } else { &EN };
-    cell.get_or_init(|| cc_engine::Lang::new(&CADCRAFT.merged(l))).clone()
+    cell.get_or_init(|| cc_engine::Lang::new(&cadcraft_merged(l))).clone()
 }
 
 /// The 0.5 app whose catalog a UI source file speaks (the key checks).

@@ -1,5 +1,6 @@
 //! The drawing tools: Line, Rectangle, Circle / Polygon, Arc (two ends and a bulge) and Arc from its centre.
 
+#[allow(unused_imports)]
 use cc_m3d::edges::{EdgeOpts, add_edge};
 use cc_m3d::ops::{add_polygon, arc_pts, ngon_pts, rect_pts, tag_curve};
 use cc_m3d::vec::{EPS, P3, Plane, add, apply_dir, cross, dist, dot, len, mul, norm, plane_from, ray_plane, sub};
@@ -769,7 +770,7 @@ impl ArcCenterTool {
             self.nn(),
             self.u.unwrap_or([f64::NAN; 3]),
             self.r,
-            crate::js::jmin(sweep, 2.0 * std::f64::consts::PI),
+            crate::js::jmin(sweep, 2.0 * core::f64::consts::PI),
             self.segs,
         );
         draw_arc(t, &pts, &t0("m3d.undo.arc"))?;
@@ -858,7 +859,7 @@ impl ToolImpl for ArcCenterTool {
                 if !deg.is_finite() || deg == 0.0 {
                     return Ok(Ret::False);
                 }
-                self.make(t, crate::js::jmin(deg.abs(), 360.0) * std::f64::consts::PI / 180.0)?;
+                self.make(t, crate::js::jmin(deg.abs(), 360.0) * core::f64::consts::PI / 180.0)?;
                 return Ok(Ret::True);
             }
         }
@@ -901,7 +902,7 @@ impl ClickTool for ArcCenterTool {
         let ray = t.host.cam.ray(ev.x, ev.y);
         let Some((_, gp)) = ray_plane(ray.o, ray.d, &pl) else { return Ok(()) };
         let w = norm(sub(gp, c0));
-        let pi = std::f64::consts::PI;
+        let pi = core::f64::consts::PI;
         let mut a = libm::atan2(dot(cross(u, w), n), dot(u, w));
         if a <= 0.0 {
             a += 2.0 * pi;

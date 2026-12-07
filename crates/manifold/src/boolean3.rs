@@ -8,7 +8,7 @@
 //! Notation as in the C++: P and Q are the inputs, R the result; 0 = vertex, 1 = edge, 2 = face. `expand_p` and
 //! `forward` are runtime flags here (template parameters in the C++); the arithmetic is unchanged.
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
-
+#[allow(unused_imports)]
 use crate::OpType;
 use crate::disjoint::DisjointSets;
 use crate::halfedge::{Halfedges, next3};

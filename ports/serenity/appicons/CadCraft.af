@@ -1,0 +1,7 @@
+[App]
+Name=CadCraft
+Executable=/bin/cadcraft-serenity
+Arguments=/home/anon/plan.dxf
+Description=A 2D CAD drawing application
+Category=Gra&phics
+IconPath=/res/icons/16x16/app-cadcraft.png

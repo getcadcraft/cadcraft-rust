@@ -3,6 +3,7 @@
 //! `cut` = the outline of the facets lying in the cutting plane, `trace` = where the plane shows edge-on in the
 //! neighbouring view. Same calls in the same order as the JS (they number meshes in the same solid library).
 
+#[allow(unused_imports)]
 use crate::drawing::{self, DMesh, Seg, View};
 use crate::js;
 use crate::jv;

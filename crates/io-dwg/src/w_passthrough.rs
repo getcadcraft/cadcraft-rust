@@ -8,6 +8,7 @@
 //! data format BL (R2018: version BL + maintenance BL), original format B, then the data in its R2007 form — the
 //! layout found by comparing the ODA File Converter's proxies with the native objects (see passthrough.js).
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Codepage, Res};
 use crate::util::{to_usize, unb64, usize_to_f64};
 use crate::value::{Obj, V};
@@ -458,6 +459,7 @@ pub fn dxf_of(c: &ClassProps) -> String {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn never_proxy_list() {

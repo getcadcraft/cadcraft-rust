@@ -3,6 +3,7 @@
 //! repeat, or auto. `stretch_def` makes a new component definition placing the parts again for a new size; it
 //! remembers `dyn = {src, size}` so it can be stretched again from the original. Call inside `Model::change`.
 
+#[allow(unused_imports)]
 use cc_m3d::file::{Fail, def_from_json, def_value};
 use cc_m3d::model::{Model, place};
 use cc_m3d::vec::{BBox, IDENT, M4, P3, mmul, translation};

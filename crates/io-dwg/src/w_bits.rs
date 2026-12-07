@@ -5,15 +5,30 @@
 //! `v & 0xFF`, `v >>> 0` …). The JS `ObjWriter` (objects-write.js: separate handle and string streams) is the same
 //! struct here with `obj` set: its `tv` goes to the string stream from R2007 and its `h` to the handle stream.
 
-use std::cell::Cell;
+use core::cell::Cell;
 
 use crate::util::{f64_to_u64_wrapping, to_i32, to_u32, u8_of_i32, usize_from_u32};
 use crate::value::V;
 use crate::w_js::{nn, to_number};
 
+// encode1252.lost: characters that could not be written (reset by write_dwg).
 thread_local! {
-    /// encode1252.lost: characters that could not be written (reset by write_dwg).
     pub static LOST: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Reset the lost-character counter (a fresh write).
+pub fn lost_reset() {
+    LOST.with(|l| l.set(0));
+}
+
+/// How many characters could not be written so far.
+#[must_use]
+pub fn lost_count() -> u32 {
+    LOST.with(core::cell::Cell::get)
+}
+
+fn lost_add() {
+    LOST.with(|l| l.set(l.get().saturating_add(1)));
 }
 
 /// Version codes in order.
@@ -750,7 +765,7 @@ pub fn encode1252(s: &str) -> Vec<u8> {
             out.push(crate::util::u8_of(c));
         } else if c > 0xFFFF {
             out.push(0x3F);
-            LOST.with(|l| l.set(l.get().saturating_add(1)));
+            lost_add();
         } else {
             out.extend_from_slice(format!("\\U+{c:04X}").as_bytes());
         }
@@ -773,6 +788,7 @@ pub fn us(n: u32) -> usize {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     #[test]
     fn codes() {

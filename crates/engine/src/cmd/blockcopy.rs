@@ -212,6 +212,7 @@ pub fn apply_copy(doc: &mut Doc, src: &mut XSource, plan: &Plan, keep_existing: 
         let mut blk = Block::from_value(&json!({ "name": rename_of(n).unwrap_or_else(|| n.clone()), "base": b.base }));
         blk.entities = ents.into();
         blk.attdefs = b.attdefs.take().filter(|a| !a.is_empty());
+        // `XBlock` (the blockcopy.js file form) has no parameters yet: see docs/gaps.md
         doc.define_block_owned(blk)?;
         copied = copied.saturating_add(1);
     }

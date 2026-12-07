@@ -10,7 +10,7 @@
 //! Moving constrained geometry goes through `Doc::change`, which calls [`after_edit`] (installed as the drawing's
 //! edit hook): what the edit moved is pinned and the rest follows; if that cannot be met the pins come off; if it still
 //! cannot be met the edit is refused (rolled back) and the drawing notes why. Erasing an object drops its constraints.
-
+#[allow(unused_imports)]
 use cc_cad::entity::{Dim, Entity, Geo};
 use cc_cad::js;
 use cc_cad::{Doc, DocError};
@@ -27,8 +27,8 @@ use crate::gsolve::{
 };
 use crate::tr::Tr;
 
-const TAU: f64 = std::f64::consts::PI * 2.0;
-const PI: f64 = std::f64::consts::PI;
+const TAU: f64 = core::f64::consts::PI * 2.0;
+const PI: f64 = core::f64::consts::PI;
 
 pub const LIMIT_CONSTRAINTS: usize = 20_000;
 pub const LIMIT_PAYLOAD: usize = 8_000_000;
@@ -1487,7 +1487,7 @@ fn words(s: &str) -> Vec<String> {
         } else if cont {
             cur.push(ch);
         } else {
-            out.push(std::mem::take(&mut cur));
+            out.push(core::mem::take(&mut cur));
         }
     }
     if !cur.is_empty() {
@@ -1532,6 +1532,7 @@ fn literal_word(w: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)]
     use super::*;
 
     /// A file's fixed fields may hold any text: a key ending in a multi-byte character was cut inside it (fuzz,

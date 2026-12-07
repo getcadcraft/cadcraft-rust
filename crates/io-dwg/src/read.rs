@@ -2,6 +2,7 @@
 //! → objects (ch. 20) → the model. Objects decode independently (in parallel on native builds); the model
 //! is assembled in the same order as the JavaScript reader, so the output matches it field for field.
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::util::{IntMap, IntSet};
@@ -14,6 +15,7 @@ use crate::messages::msg;
 use crate::model::{lineweight_from_index, new_model, transparency_from_word};
 use crate::obj;
 use crate::objects::{Class, Ctx, Record, decode_object, string_stream_start};
+use crate::phase_line;
 use crate::util::{handle_hex as hx, handle_num, to_i64};
 use crate::value::{Obj, V};
 
@@ -101,14 +103,14 @@ fn plain_err(e: &DwgError) -> bool {
 
 /// readDwg(bytes, opts) → the model.
 pub fn read_dwg(bytes: &[u8], opts: &ReadOpts) -> Obj {
-    let t0 = web_time::Instant::now();
+    let t0 = crate::clock::Instant::now();
     let mut model = new_model();
-    let phases = std::env::var_os("CCDWG_PHASES").is_some();
-    let mut lap = web_time::Instant::now();
+    let phases = cc_platform::var("CCDWG_PHASES").is_some();
+    let mut lap = crate::clock::Instant::now();
     let mut phase = |name: &str| {
         if phases {
-            eprintln!("ccdwg phase {name}: {:.2} ms", lap.elapsed().as_secs_f64() * 1000.0);
-            lap = web_time::Instant::now();
+            phase_line(format_args!("ccdwg phase {name}: {:.2} ms", lap.elapsed_secs_f64() * 1000.0));
+            lap = crate::clock::Instant::now();
         }
     };
     let c: Container = match read_container(bytes) {
@@ -280,14 +282,16 @@ pub fn read_dwg(bytes: &[u8], opts: &ReadOpts) -> Obj {
     phase("build");
     let _ = crate::dynblock_read::read_dynamic(&mut model);
     phase("dynamic");
-    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let ms = t0.elapsed_secs_f64() * 1000.0;
     if let Some(rep) = model.obj_mut("report") {
         rep.set("ms", ms.round());
         rep.set("objects", records.len());
     }
     // Freeing tens of thousands of records costs milliseconds the caller need not wait for.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     std::thread::spawn(move || drop(records));
+    #[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
+    drop(records);
     model
 }
 
@@ -298,26 +302,26 @@ fn push_note(rep: &mut Obj, note: String) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
 fn decode_all(buf: &[u8], map: &[(f64, f64)], ctx: &Ctx) -> Vec<Res<Record>> {
     use rayon::prelude::*;
     map.par_iter().map(|&(_, off)| decode_guarded(buf, off, ctx)).collect()
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
 fn decode_all(buf: &[u8], map: &[(f64, f64)], ctx: &Ctx) -> Vec<Res<Record>> {
     map.iter().map(|&(_, off)| decode_guarded(buf, off, ctx)).collect()
 }
 
 /// Last-resort guard: a panic in one object's decoder costs that object, not the read.
 fn decode_guarded(buf: &[u8], off: f64, ctx: &Ctx) -> Res<Record> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode_object(buf, off, ctx))) {
             Ok(r) => r,
             Err(_) => Err(DwgError("internal error while decoding (please report this file)".into())),
         }
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "serenity"))]
     {
         decode_object(buf, off, ctx)
     }
@@ -804,7 +808,7 @@ fn convert_many(cv: &Conv, todo: &[(f64, f64)]) -> Vec<(Obj, Local)> {
         let e = cv.convert(&mut l, h, owner);
         (e, l)
     };
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "serenity")))]
     {
         use rayon::prelude::*;
         if todo.len() > 256 {
@@ -1377,12 +1381,12 @@ fn build_model_parts(
     build_errors: &mut usize,
     notes: &mut Vec<String>,
 ) -> Res<()> {
-    let phases = std::env::var_os("CCDWG_PHASES").is_some();
-    let mut lap = web_time::Instant::now();
+    let phases = cc_platform::var("CCDWG_PHASES").is_some();
+    let mut lap = crate::clock::Instant::now();
     let mut ph = |name: &str| {
         if phases {
-            eprintln!("ccdwg   build {name}: {:.2} ms", lap.elapsed().as_secs_f64() * 1000.0);
-            lap = web_time::Instant::now();
+            phase_line(format_args!("ccdwg   build {name}: {:.2} ms", lap.elapsed_secs_f64() * 1000.0));
+            lap = crate::clock::Instant::now();
         }
     };
     let ver = ctx.ver;
@@ -1646,12 +1650,12 @@ fn build_model_parts(
         recs_in_order.push(m);
     }
     if let Some(p) = ps
-        && ms.is_none_or(|m| !std::ptr::eq(m, p))
+        && ms.is_none_or(|m| !core::ptr::eq(m, p))
     {
         recs_in_order.push(p);
     }
     for &r in br {
-        if ms.is_some_and(|m| std::ptr::eq(m, r)) || ps.is_some_and(|p| std::ptr::eq(p, r)) {
+        if ms.is_some_and(|m| core::ptr::eq(m, r)) || ps.is_some_and(|p| core::ptr::eq(p, r)) {
             continue;
         }
         recs_in_order.push(r);
@@ -1864,7 +1868,7 @@ fn build_model_parts(
     layouts.sort_by(|a, b| {
         let x = a.num("tabOrder").unwrap_or(f64::NAN);
         let y = b.num("tabOrder").unwrap_or(f64::NAN);
-        (x - y).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+        (x - y).partial_cmp(&0.0).unwrap_or(core::cmp::Ordering::Equal)
     });
     ph("layouts");
     // non-graphical objects
@@ -1906,7 +1910,7 @@ fn build_model_parts(
     objects.sort_by(|a, b| {
         let x = handle_num(a.str("handle").unwrap_or(""));
         let y = handle_num(b.str("handle").unwrap_or(""));
-        x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal)
+        x.partial_cmp(&y).unwrap_or(core::cmp::Ordering::Equal)
     });
     model.set("blocks", blocks.into_iter().map(V::Obj).collect::<Vec<V>>());
     model.set("layouts", layouts.into_iter().map(V::Obj).collect::<Vec<V>>());
@@ -1914,7 +1918,7 @@ fn build_model_parts(
     *build_errors = build_errors.saturating_add(cv.build_errors);
     if let Some(rep) = model.obj_mut("report") {
         rep.set("counts", counts);
-        rep.set("unknown", std::mem::take(&mut cv.unknown));
+        rep.set("unknown", core::mem::take(&mut cv.unknown));
         rep.set("countsBySpace", by_space);
     }
     Ok(())

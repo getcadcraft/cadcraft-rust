@@ -9,6 +9,7 @@
 //! behaviour on malformed run data (a run index past the triangles, more runs than run boundaries), this port reports
 //! `RunIndexWrongLength`.
 
+#[allow(unused_imports)]
 use crate::Mesh;
 use crate::Status;
 use crate::halfedge::TriRef;

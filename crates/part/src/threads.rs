@@ -3,6 +3,7 @@
 //! (`boltSection`), callouts and drawing notes. The helical solid itself (`boltSolid`, `threadTool`) is built by the
 //! mesh kernel through [`crate::kernel::Solids`].
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
@@ -138,7 +139,7 @@ pub fn size_for(form: &str, dia: f64, external: bool) -> Option<&'static str> {
 pub fn profile_corners(form: &str, size: &str, shift: f64) -> Result<Option<Vec<[f64; 2]>>, String> {
     let Some(g) = thread_dims_js(form, size)? else { return Ok(None) };
     let (rr, r, p) = (g.d / 2.0 + shift, g.d1 / 2.0 + shift, g.p);
-    let crest = if form == "tr" { p * (0.5 - js::tan(std::f64::consts::PI / 12.0) / 2.0) } else { p / 8.0 };
+    let crest = if form == "tr" { p * (0.5 - js::tan(core::f64::consts::PI / 12.0) / 2.0) } else { p / 8.0 };
     let root = if form == "tr" { crest } else { p / 4.0 };
     let flank = (p - crest - root) / 2.0;
     Ok(Some(vec![[0.0, rr], [crest, rr], [crest + flank, r], [crest + flank + root, r], [p, rr]]))
@@ -162,7 +163,7 @@ pub fn profile_at(corners: &[[f64; 2]], u: f64) -> f64 {
 pub fn bolt_section(corners: &[[f64; 2]], hand: &str, segments: f64) -> Vec<[f64; 2]> {
     let p = corners.last().map_or(f64::NAN, |c| c[0]);
     let s = if hand == "left" { 1.0 } else { -1.0 };
-    let tau = 2.0 * std::f64::consts::PI;
+    let tau = 2.0 * core::f64::consts::PI;
     // a Set of numbers: insertion order, SameValueZero
     let mut th: Vec<f64> = vec![0.0, tau];
     let mut add = |x: f64| {
@@ -172,7 +173,7 @@ pub fn bolt_section(corners: &[[f64; 2]], hand: &str, segments: f64) -> Vec<[f64
         }
     };
     for c in corners {
-        add((((s * c[0] / p) % 1.0 + 1.0) % 1.0) * 2.0 * std::f64::consts::PI);
+        add((((s * c[0] / p) % 1.0 + 1.0) % 1.0) * 2.0 * core::f64::consts::PI);
     }
     let n = js::max(24.0, segments);
     let nn = js::count(n.ceil(), 10_000_000);
@@ -184,7 +185,7 @@ pub fn bolt_section(corners: &[[f64; 2]], hand: &str, segments: f64) -> Vec<[f64
         add(tau * kf / n);
     }
     let mut sorted = th.clone();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
     let mut list: Vec<f64> = Vec::with_capacity(sorted.len());
     for (i, a) in sorted.iter().enumerate() {
         if i == 0 || *a - sorted.get(i.saturating_sub(1)).copied().unwrap_or(f64::NAN) > 1e-9 {

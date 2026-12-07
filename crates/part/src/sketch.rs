@@ -6,6 +6,7 @@
 //! The origin is the virtual fixed point `'O'`. Reading a field a broken in-memory sketch lacks gives NaN (the JS reads
 //! `undefined`); files go through [`read_sketch`] first, which checks every reference.
 
+#[allow(unused_imports)]
 use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
@@ -321,7 +322,7 @@ pub fn arc_angles(sk: &Value, a: &Ent) -> (P2, f64, f64, f64) {
     let a0 = js::atan2(s[1] - c[1], s[0] - c[0]);
     let a1 = js::atan2(e[1] - c[1], e[0] - c[0]);
     let mut sweep = a1 - a0;
-    let tau = 2.0 * std::f64::consts::PI;
+    let tau = 2.0 * core::f64::consts::PI;
     let mut guard = 0u32;
     while sweep <= 1e-12 && guard < 1000 {
         sweep += tau;
@@ -712,7 +713,7 @@ pub fn measure(sk: &Value, ty: &str, refs: &[String], sig: Option<&str>) -> Meas
             let u = [b1[0] - a1[0], b1[1] - a1[1]];
             let v = [b2[0] - a2[0], b2[1] - a2[1]];
             let ang = js::atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]);
-            Meas { value: Some(MVal::N(ang.abs() * 180.0 / std::f64::consts::PI)), sign: Some(sgn(ang)), kind: None }
+            Meas { value: Some(MVal::N(ang.abs() * 180.0 / core::f64::consts::PI)), sign: Some(sgn(ang)), kind: None }
         }
         "tangent" => {
             if sig.contains('S') {
@@ -971,7 +972,7 @@ pub fn fillet_corner(sk: &mut Value, point_id: &str, r: f64) -> Result<Value, St
     let u2 = [(fb[0] - p[0]) / lb, (fb[1] - p[1]) / lb];
     let cos_t = js::max(-1.0, js::min(1.0, u1[0] * u2[0] + u1[1] * u2[1]));
     let th = js::acos(cos_t);
-    if th < 1e-6 || std::f64::consts::PI - th < 1e-6 {
+    if th < 1e-6 || core::f64::consts::PI - th < 1e-6 {
         return Err(t("model.sketch.fillet_in_line", &[]));
     }
     let d = r / js::tan(th / 2.0);
@@ -1015,7 +1016,7 @@ pub fn fillet_corner(sk: &mut Value, point_id: &str, r: f64) -> Result<Value, St
     push_entity(sk, arc);
     add_constraint(sk, "tangent", &[la_id, aid.clone()], None, None)?;
     add_constraint(sk, "tangent", &[lb_id, aid.clone()], None, None)?;
-    add_constraint(sk, "radius", std::slice::from_ref(&aid), Some(&jv::num(r)), None)?;
+    add_constraint(sk, "radius", core::slice::from_ref(&aid), Some(&jv::num(r)), None)?;
     Ok(jv::obj(vec![("arc", aid.into()), ("removed", jv::unum(removed))]))
 }
 
@@ -1135,7 +1136,7 @@ pub fn shared_end(sk: &Value, a: &Ent, b: &Ent) -> Option<String> {
 /// `tessArc(sk, a, segFull)`.
 pub fn tess_arc(sk: &Value, a: &Ent, seg_full: f64) -> Vec<P2> {
     let (c, r, a0, sweep) = arc_angles(sk, a);
-    let n = js::max(1.0, (sweep / (2.0 * std::f64::consts::PI) * seg_full - 1e-9).ceil());
+    let n = js::max(1.0, (sweep / (2.0 * core::f64::consts::PI) * seg_full - 1e-9).ceil());
     let n = js::count(n, 1_000_000).max(1);
     let nf = js::f(n);
     let mut pts = Vec::with_capacity(n.saturating_add(1));
@@ -1151,7 +1152,7 @@ pub fn tess_circle(c: P2, r: f64, seg_full: f64) -> Vec<P2> {
     let n = js::count(seg_full.ceil(), 1_000_000);
     let mut pts = Vec::with_capacity(n);
     for i in 0..n {
-        let tt = 2.0 * std::f64::consts::PI * js::f(i) / seg_full;
+        let tt = 2.0 * core::f64::consts::PI * js::f(i) / seg_full;
         pts.push([c[0] + r * js::cos(tt), c[1] + r * js::sin(tt)]);
     }
     pts

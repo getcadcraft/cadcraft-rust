@@ -3,6 +3,7 @@
 //! the frozen JS (`forks/tools/texdiff.mjs --settings` cleans the same hostile objects on both). The renderer's
 //! per-pass sequences (halton, hemisphere, sunDisc, lampAt) are in `cc-render::still`.
 
+#[allow(unused_imports)]
 use serde_json::{Map, Value};
 
 /// Passes per picture.
@@ -285,7 +286,7 @@ pub fn size_for(s: &Settings, vw: f64, vh: f64) -> (u32, u32) {
 
 /// looks.js `lampCandela(L)`.
 pub fn lamp_candela(kind: &str, lumens: f64) -> f64 {
-    (if kind == "area" { lumens / std::f64::consts::PI } else { lumens / (4.0 * std::f64::consts::PI) }) * LIGHT_SCALE
+    (if kind == "area" { lumens / core::f64::consts::PI } else { lumens / (4.0 * core::f64::consts::PI) }) * LIGHT_SCALE
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! units.js: how lengths are written and read — decimal, feet and inches, fractions. Format codes are AutoCAD's
 //! ($LUNITS / DIMLUNIT): 1 Scientific, 2 Decimal (default), 3 Engineering, 4 Architectural, 5 Fractional.
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::i18n::{Lookup, t};
 use cc_cad::js;

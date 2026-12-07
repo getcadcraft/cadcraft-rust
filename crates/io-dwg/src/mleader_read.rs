@@ -12,6 +12,7 @@
 //! Spec gap: the arrowhead list is present up to R2007 only, the block labels in every version (as 20.4.48's
 //! indentation suggests) — the corpus multileaders of all six versions decode to the end of their data that way.
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, Res};
 use crate::obj;
 use crate::objects::{Record, fits, string_stream_start};

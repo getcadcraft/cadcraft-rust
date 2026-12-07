@@ -11,6 +11,7 @@
     clippy::indexing_slicing
 )]
 
+#[allow(unused_imports)]
 pub mod bvh;
 
 /// Model-space length tolerance (drawing units). One documented constant for every comparison.

@@ -34,16 +34,20 @@
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 
 pub mod assertion;
+#[cfg(not(target_os = "serenity"))]
 pub mod client;
 pub mod crypto;
 pub mod doc;
 pub mod envelope;
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(target_os = "serenity"))]
 pub mod mdns;
 pub mod msgpack;
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(target_os = "serenity"))]
 pub mod net;
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(target_os = "serenity"))]
 pub mod server;
 pub mod session;
 #[cfg(not(target_arch = "wasm32"))]

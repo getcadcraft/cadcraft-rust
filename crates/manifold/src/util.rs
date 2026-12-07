@@ -6,6 +6,7 @@
 //! [`Get`] / [`GetMut`] and turns an out-of-range index into [`Fault::Index`], which ends the operation with
 //! `Status::Internal`. Loops the C++ assumes terminate carry a [`Guard`].
 
+#[allow(unused_imports)]
 use crate::Status;
 
 /// Why an operation stopped early (never visible as a panic).

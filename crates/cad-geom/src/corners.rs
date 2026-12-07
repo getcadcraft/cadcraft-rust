@@ -4,6 +4,7 @@
 //! Results are `{ ok: true, edits: [entity with id], add: [new entities] }` or `{ ok: false, error }` where error is
 //! 'type' 'same' 'parallel' 'collinear' 'large' 'none' 'middle' 'angle' ([`Corner`]).
 
+#[allow(unused_imports)]
 use crate::jsmath::JsMath;
 use cc_cad::entity::{Color, Entity, Geo, Poly, Vertex};
 use cc_cad::js;
@@ -178,7 +179,7 @@ fn corner_arc(c: P2, r: f64, a: P2, b: P2, like: &Like) -> Entity {
     let mut a0 = (a.y - c.y).jatan2(a.x - c.x);
     let mut a1 = (b.y - c.y).jatan2(b.x - c.x);
     if norm_angle(a1 - a0) > PI {
-        std::mem::swap(&mut a0, &mut a1);
+        core::mem::swap(&mut a0, &mut a1);
     }
     Entity::with(arc_ent(c.x, c.y, r, norm_angle(a0), norm_angle(a1)), like.layer.clone(), Some(like.color.clone()))
 }
@@ -317,7 +318,7 @@ impl Corner {
 }
 
 fn same_obj(a: &Target, b: &Target) -> bool {
-    std::ptr::eq(a.e, b.e) || (a.e.id.is_some() && a.e.id == b.e.id)
+    core::ptr::eq(a.e, b.e) || (a.e.id.is_some() && a.e.id == b.e.id)
 }
 
 /// FILLET between two picked targets with radius r. `trim` false leaves the objects as they are. Parallel lines get

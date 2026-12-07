@@ -2,6 +2,7 @@
 //! 'img:<id>|ux,uy,uz,u0,vx,vy,vz,v0|#rrggbb' in a face's or placement's `color` field. The JS's regular expressions
 //! are written out as small matchers with the same rules (`\d` = ASCII digits; the `i` flag where the JS has it).
 
+#[allow(unused_imports)]
 use crate::def::Def;
 use crate::error::{Error, Res, msg};
 use crate::js;

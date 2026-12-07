@@ -8,6 +8,7 @@
 //! Spec gap: AutoCAD leaves a "general" value's bytes empty and keeps the text in the value string; in an R2007 table
 //! cell the text goes as UTF-16 + NUL in the bytes (still type 512) so the ODA File Converter shows it.
 
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use crate::obj;
@@ -395,7 +396,7 @@ impl W<'_> {
             }
         }
         self.recs.push(dict);
-        let objs = std::mem::take(&mut self.tbl.obj_recs);
+        let objs = core::mem::take(&mut self.tbl.obj_recs);
         self.recs.extend(objs);
         if let Some(nod) = self.recs.iter_mut().find(|r| r.h() == nod_h && r.t() == "DICTIONARY") {
             let mut items = arr(nod.g("items")).to_vec();

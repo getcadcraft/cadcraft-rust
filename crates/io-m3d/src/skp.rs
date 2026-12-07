@@ -10,6 +10,7 @@
 //! as cc-skp's `readSkp` result — which `cadcraft-cli` fills from cc-io-skp, or [`SkpModel::from_json`] reads from the
 //! JSON form the tests write by hand.
 
+#[allow(unused_imports)]
 use std::collections::HashSet;
 
 use cc_m3d::Model;

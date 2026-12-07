@@ -12,6 +12,7 @@
 //! * [`table_entity_fields`]: the model fields of an ACAD_TABLE entity (`f.table = {rows, columns, cells, …}`).
 //! * [`table_object_fields`]: the same for TABLESTYLE / CELLSTYLEMAP / TABLECONTENT / TABLEGEOMETRY / FIELD.
 
+#[allow(unused_imports)]
 use crate::bits::{BitReader, DwgError, Res, err};
 use crate::messages::msg;
 use crate::objects::{Ctx, Decoder, Record};
@@ -1850,6 +1851,7 @@ fn deep(v: &V, depth: u32) -> V {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]

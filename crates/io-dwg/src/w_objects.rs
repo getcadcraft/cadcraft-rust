@@ -6,6 +6,7 @@
 //! Output: the bytes of one object as stored in the AcDbObjects stream (MS size, [R2010+ handle-stream size],
 //! bit data, CRC-16).
 
+#[allow(unused_imports)]
 use std::collections::HashMap;
 
 use crate::crc::crc8 as crc16;
@@ -580,7 +581,7 @@ pub fn table_entry(w: &mut BitWriter, name: Option<&V>, flags: i32) {
 
 /// `(+a || 0) % 2π`, made positive.
 pub fn rad(a: Option<&V>) -> f64 {
-    let t = 2.0 * std::f64::consts::PI;
+    let t = 2.0 * core::f64::consts::PI;
     let mut r = plus_or0(a) % t;
     if r < 0.0 {
         r += t;
@@ -651,7 +652,7 @@ pub fn dim_default(k: &str) -> Option<V> {
         "DIMASZ" | "DIMEXE" | "DIMTXT" => V::Num(0.18),
         "DIMEXO" => V::Num(0.0625),
         "DIMDLI" => V::Num(0.38),
-        "DIMJOGANG" => V::Num(std::f64::consts::PI / 4.0),
+        "DIMJOGANG" => V::Num(core::f64::consts::PI / 4.0),
         "DIMCEN" | "DIMGAP" => V::Num(0.09),
         "DIMALTF" => V::Num(25.4),
         "DIMALTD" | "DIMALTU" | "DIMALTTD" | "DIMLUNIT" => V::Num(2.0),
@@ -1224,8 +1225,8 @@ fn mlinestyle(w: &mut BitWriter, r: &Rec) {
     w.bs(0.0);
     let bylayer = V::Obj(obj! { "index" => 256 });
     w.cmc(Some(&bylayer));
-    w.bd(std::f64::consts::PI / 2.0);
-    w.bd(std::f64::consts::PI / 2.0);
+    w.bd(core::f64::consts::PI / 2.0);
+    w.bd(core::f64::consts::PI / 2.0);
     w.rc8(2);
     for off in [0.5, -0.5] {
         w.bd(off);
@@ -2069,7 +2070,7 @@ pub fn enc_std(w: &mut BitWriter, r: &mut Rec, cx: &mut Cx) -> bool {
             ext3(w, r.g("extrusion"));
             w.bd(num(r.g("ratio"), 1.0));
             w.bd(num(r.g("startParam"), 0.0));
-            w.bd(num(r.g("endParam"), 2.0 * std::f64::consts::PI));
+            w.bd(num(r.g("endParam"), 2.0 * core::f64::consts::PI));
         }
         "RAY" | "XLINE" => {
             entity_common(w, r);
@@ -2477,7 +2478,7 @@ pub fn has_enc(t: &str) -> bool {
 
 /// Encode one record. None for an unknown type.
 pub fn encode_object(r: &mut Rec, cx: &mut Cx) -> Option<Vec<u8>> {
-    match std::mem::take(&mut r.enc) {
+    match core::mem::take(&mut r.enc) {
         Enc::Std => {}
         other => {
             let out = encode_custom(&other, r, cx);
@@ -2585,7 +2586,7 @@ fn header_default(name: &str) -> Option<V> {
         "OBSCUREDCOLOR" | "INTERSECTIONCOLOR" => V::Num(257.0),
         "PSOLWIDTH" => V::Num(0.25),
         "PSOLHEIGHT" => V::Num(4.0),
-        "LOFTANG1" | "LOFTANG2" => V::Num(std::f64::consts::PI / 2.0),
+        "LOFTANG1" | "LOFTANG2" => V::Num(core::f64::consts::PI / 2.0),
         "LOFTPARAM" => V::Num(7.0),
         "LATITUDE" => V::Num(37.795),
         "LONGITUDE" => V::Num(-122.394),

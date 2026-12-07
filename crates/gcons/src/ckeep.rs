@@ -2,7 +2,7 @@
 //! geometry): MIRROR copies the constraints among the sources onto the copies with signs and sides worked out again
 //! (dimensional ones get new names, as a paste does); TRIM moves each constraint on the cut object to the piece that
 //! still has what it holds and drops the ones that held the part that went or a length the cut changed.
-
+#[allow(unused_imports)]
 use cc_cad::entity::Entity;
 use cc_cad::js;
 use cc_cad::{Doc, DocError};
