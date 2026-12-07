@@ -7,7 +7,8 @@
 # Needs what the port already needs (the sysroot under $PORT/serenity/Build/x86_64clang/Root, the C++ runtime in
 # $PORT/cadcraft-rt, clang/lld/llvm 21 in /usr/lib/llvm-21, cmake, ninja) plus meson and Python's mako:
 #   MESON="meson" by default; set MESON="python3 /path/to/meson.py" and PYTHONPATH for unpacked copies.
-# Network: only `fetch` downloads (two source tarballs, checked against the sha256 below).
+# Network: `fetch` downloads the two source tarballs (checked against the sha256 below); the first `mesa` configure
+# lets meson fetch its zlib 1.3.1 wrap (checksummed by the wrap file in Mesa's tree).
 # Rebuild when the SerenityOS commit, LLVM, Mesa or one of the two patches here changes; not per CadCraft release.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
