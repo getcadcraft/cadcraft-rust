@@ -1,4 +1,4 @@
-# Mesa spike, llvmpipe variant (full libc++ from libcxx-serenity, LLVM from llvm-serenity): cross file for the SerenityOS sysroot built by the PR's recipe (Ubuntu clang 21, no SerenityOS
+# Mesa for the SerenityOS sysroot of the port (clang 21, no SerenityOS linker driver): the cross file. build.sh fills in @PORT@ and @SOFTGL@.
 # linker driver). Links are done with -nostdlib and the target's own libraries named, as the PR's patches do.
 [constants]
 root = '@PORT@/serenity/Build/x86_64clang/Root'

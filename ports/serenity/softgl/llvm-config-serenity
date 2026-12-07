@@ -2,7 +2,7 @@
 # Mesa spike (llvmpipe): stands in for `llvm-config` of the SerenityOS LLVM build ($HOME/cadcraft-port/llvm-serenity),
 # which has no tools of its own (they would be SerenityOS programs). Answers what meson and Mesa's build ask.
 # All libraries are named for any component: the link uses lld, which does not depend on archive order.
-PFX=${LLVM_SERENITY_PREFIX:-$HOME/cadcraft-port/llvm-serenity}
+PFX=${LLVM_SERENITY_PREFIX:-${CADCRAFT_PORT:-$HOME/cadcraft-port}/llvm-serenity}
 out=()
 for a in "$@"; do
     case "$a" in
