@@ -17,6 +17,11 @@ chrome are all this repository's Rust, and `std` is built for `x86_64-unknown-se
   both docks, the Start drawing panel on a bare launch, the plot dialog, Help, Quick select, Find, Settings, several
   drawings in tabs, split-screen viewports, the block editor, layer states/filters, parametric blocks, the "I'm new…"
   tour. The catalogue with a screenshot each is in [`README.md`](README.md) (`## Rung 2: the window`).
+- **Two frontends.** The CadCraft-only window above, and `cadcraft-egui` (the egui interface with all eight apps,
+  2D and 3D) in a `LibGUI` window on software OpenGL — Mesa `llvmpipe`/`softpipe` through `libOSMesa`. That second
+  one arrived with the merge (`fa461f9a` and after); its record is [`RELEASE.md`](RELEASE.md),
+  [`softgl/README.md`](softgl/README.md) and `softgl/build.sh`, and the package carries it when built
+  (`EGUI=require` for a release).
 - **Version 0.12.1** on the status row and in About, from one source (`Cargo.toml`).
 
 ## Evidence
