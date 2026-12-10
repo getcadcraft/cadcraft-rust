@@ -1099,13 +1099,15 @@ pub fn panel(app: &mut UiApp, ui: &mut egui::Ui) {
     let mut asks = Asks::default();
     let frame = crate::shell::panel_frame(&t);
     if !app.cadprops.autohide {
-        crate::shell::side(
-            ui,
-            egui::Panel::right("cad_props").default_size(280.0).size_range(200.0..=440.0).resizable(true).frame(frame),
-            |ui| {
-                grip_and_body(app, ui, &mut asks);
-            },
-        );
+        // a layout whose `palettes` block is placed "left-panel" has Properties in the left panel (wsfile.rs)
+        let dock = if app.ws_block("palettes").is_some_and(|b| b.place == "left-panel") {
+            egui::Panel::left("cad_props_left")
+        } else {
+            egui::Panel::right("cad_props")
+        };
+        crate::shell::side(ui, dock.default_size(280.0).size_range(200.0..=440.0).resizable(true).frame(frame), |ui| {
+            grip_and_body(app, ui, &mut asks);
+        });
         apply(app, asks);
         return;
     }

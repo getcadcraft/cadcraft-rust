@@ -110,6 +110,19 @@ impl Workspace {
     }
 }
 
+/// What CadCraft puts in a view-bar slot: the input table's command ids, as the app's adapter lists them
+/// (`slots` in workspace-cadcraft.js: scale = zoom window and previous, detail = line weights, fit = zoom extents,
+/// layout = the four pane arrangements). A slot the adapter does not fill (`range`) is empty, as in the shell.
+pub fn cadcraft_slot(slot: &str) -> &'static [&'static str] {
+    match slot {
+        "scale" => &["view.window", "view.previous"],
+        "detail" => &["aids.lwt"],
+        "fit" => &["view.extents"],
+        "layout" => &["view.split-1", "view.split-2v", "view.split-2h", "view.split-4"],
+        _ => &[],
+    }
+}
+
 /// The layout file built into this interface for `id` (None: this interface has no file of that name, and keeps
 /// its own arrangement).
 pub fn builtin(id: &str) -> Option<&'static Workspace> {
@@ -213,5 +226,20 @@ mod tests {
     #[test]
     fn the_file_tab_is_the_app_colour_darkened() {
         assert_eq!(pro_file(Color32::from_rgb(100, 200, 50)), Color32::from_rgb(86, 172, 43));
+    }
+
+    #[test]
+    fn view_bar_slots_are_commands_of_the_input_table() {
+        let ws = builtin("pro-cad1").expect("built in");
+        let ids: Vec<&str> = ws.list("viewbar", "slots").iter().flat_map(|s| cadcraft_slot(s).iter().copied()).collect();
+        assert_eq!(
+            ids,
+            ["view.window", "view.previous", "aids.lwt", "view.extents", "view.split-1", "view.split-2v", "view.split-2h", "view.split-4"]
+        );
+        for id in ids {
+            assert!(cc_ribbon::cmd(id).is_some(), "{id} is not in the input table");
+        }
+        assert_eq!(ws.block("palettes").map(|b| b.place.as_str()), Some("left-panel"));
+        assert_eq!(ws.block("viewtabs").map(|b| b.place.as_str()), Some("view-top"));
     }
 }

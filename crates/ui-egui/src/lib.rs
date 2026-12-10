@@ -2781,6 +2781,9 @@ impl UiApp {
         viewer::info_panel(self, ui);
         viewer::find_panel(self, ui);
         self.tabs(ui);
+        if self.ws_block("viewbar").is_some_and(|b| b.place == "view-bottom") {
+            self.ws_viewbar(ui);
+        }
         if self.part.is_some() {
             partpanel::ui(self, ui);
         } else if self.detail.is_some() {
@@ -3028,6 +3031,79 @@ impl UiApp {
         wsfile::builtin(self.cadset.layouts.resolved(self.active_app()))
     }
 
+    /// A block of the Pro layout in force, where this interface draws that layout: CadCraft with a drawing open for
+    /// editing. None everywhere else, and for a block the layout places "none".
+    pub(crate) fn ws_block(&self, name: &str) -> Option<&'static wsfile::Block> {
+        self.editor.as_ref()?;
+        self.workspace().filter(|w| w.pro()).and_then(|w| w.block(name))
+    }
+
+    /// A layout's `viewbar` block under the drawing: the open view's name, then the block's slots in the file's order,
+    /// each filled as CadCraft's adapter fills it (`slots` in workspace-cadcraft.js) with commands of the input table:
+    /// their icons, their words, and what their buttons run.
+    fn ws_viewbar(&mut self, ui: &mut egui::Ui) {
+        let Some(ws) = self.workspace() else { return };
+        let sk = wsfile::pro_skin(self.preset.is_dark());
+        let t = self.tokens;
+        let view = if cad3dtab::showing(self) {
+            "3D".to_string()
+        } else {
+            self.doc
+                .as_ref()
+                .and_then(|d| d.drawing.spaces.get(self.space))
+                .map(|s| if s.kind == SpaceKind::Model { lang::cad("app.tab.model") } else { s.name.clone() })
+                .unwrap_or_default()
+        };
+        let lwt = self.editor.as_ref().is_some_and(|ed| ed.hs.borrow().lwt);
+        let profile = self.input_profile();
+        let items: Vec<(&'static ribbon::Cmd, String)> = ws
+            .list("viewbar", "slots")
+            .iter()
+            .flat_map(|slot| wsfile::cadcraft_slot(slot).iter().copied())
+            .filter_map(ribbon::cmd)
+            .map(|c| (c, self.input_label(&profile, c.id)))
+            .collect();
+        let mut run: Option<&'static str> = None;
+        egui::Panel::bottom("ws_viewbar")
+            .exact_size(wsfile::PRO_BAR_H)
+            .frame(egui::Frame::new().fill(sk.band).inner_margin(egui::Margin { left: 8, right: 8, top: 1, bottom: 0 }))
+            .show(ui, |ui| {
+                let full = ui.max_rect();
+                ui.painter().line_segment(
+                    [egui::pos2(full.left() - 8.0, full.top() - 0.5), egui::pos2(full.right() + 8.0, full.top() - 0.5)],
+                    egui::Stroke::new(1.0, sk.line),
+                );
+                egui::ScrollArea::horizontal().show(ui, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.label(egui::RichText::new(view).strong().family(theme::bold_family()).size(12.0).color(sk.ink));
+                        ui.add_space(8.0);
+                        for (c, label) in &items {
+                            let on = c.id == "aids.lwt" && lwt;
+                            let g = ui.painter().layout_no_wrap(label.clone(), egui::FontId::proportional(12.0), sk.ink);
+                            let (r, resp) = ui.allocate_exact_size(egui::vec2(g.size().x + 34.0, 22.0), egui::Sense::click());
+                            if on || resp.hovered() {
+                                ui.painter().rect_filled(r, 3.0, if on { t.hover } else { sk.bar });
+                            }
+                            ribbon::paint_icon(
+                                ui.painter(),
+                                egui::Rect::from_center_size(egui::pos2(r.left() + 14.0, r.center().y), egui::vec2(14.0, 14.0)),
+                                c.icon,
+                                sk.icon,
+                            );
+                            ui.painter().galley(egui::pos2(r.left() + 26.0, r.center().y - g.size().y / 2.0), g, sk.ink);
+                            if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                run = Some(c.id);
+                            }
+                        }
+                    });
+                });
+            });
+        if let Some(id) = run {
+            self.run_ui("input.run", &Params { name: Some(id.into()), ..Default::default() });
+        }
+    }
+
     /// Choose the interface style for every app (Settings › Layout does the same). A style with a built-in layout
     /// file that has a ribbon block also switches CadCraft's bar to its Ribbon input style, which is that block's
     /// content.
@@ -3035,6 +3111,12 @@ impl UiApp {
         self.cadset.layouts.set(self.active_app(), layout::Scope::EveryApp, id);
         if wsfile::builtin(id).is_some_and(|w| w.has("ribbon")) {
             let _ = self.run("input.style", &Params { name: Some("ribbon".into()), ..Default::default() });
+        }
+        // a layout with Properties as a palette shows the Properties panel
+        if wsfile::builtin(id)
+            .is_some_and(|w| w.block("palettes").and_then(|b| b.raw.get("upper")).and_then(|v| v.as_str()) == Some("properties"))
+        {
+            self.cadprops.open = true;
         }
     }
 
@@ -3592,15 +3674,10 @@ impl UiApp {
     /// section (the current layer's dot, each layer's swatch and name, its eye), and while editing Blocks and Sheet
     /// set; the Drawing section's facts last.
     fn layers_panel(&mut self, ui: &mut egui::Ui) {
-        // the layer filter bar (0.12.1 layerfilters-ui.js): the filter in use narrows the list below
-        layerfilters_ui::bar(self, ui);
-        // the layer states drop-down (0.12.1 buildStatesBar): choosing a state restores it with the properties last chosen
-        if let Some(lines) = layerstates_ui::bar(self, ui) {
-            for l in lines {
-                self.run_ui("cmd.line", &Params { name: Some(l), ..Params::default() });
-            }
-        }
         let t = self.tokens;
+        // a layout whose palettes fill the left panel moves Layers to the right one (the CadCraft adapter does the same)
+        let at_right = self.ws_block("palettes").is_some_and(|b| b.place == "left-panel");
+        let mut state_lines: Vec<String> = Vec::new();
         let Some(doc) = &self.doc else { return };
         let layers: Vec<(String, Color32)> = doc
             .drawing
@@ -3696,247 +3773,238 @@ impl UiApp {
         };
         let app_c = t.app(self.active_app());
         let mut act: Option<(&str, Params)> = None;
-        crate::shell::side(
-            ui,
-            egui::Panel::left("layers").default_size(248.0).size_range(180.0..=420.0).resizable(true).frame(shell::panel_frame(&t)),
-            |ui| {
-                if shell::grip(ui, &t, app_c, &lang::cad("ui.layers_drawing"), false, true) == shell::GripAct::Close {
-                    act = Some(("layers.close", Params::default()));
-                }
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0;
-                    shell::section_frame().show(ui, |ui| {
-                        shell::section_head(ui, &t, &lang::cad("ui.layers"), |ui| {
-                            if !editing {
-                                if shell::link(ui, &t, "", &lang::cad("opt.showall")).clicked() {
-                                    act = Some(("layer.all", Params::default()));
-                                }
-                                return;
+        let dock = if at_right { egui::Panel::right("layers_right") } else { egui::Panel::left("layers") };
+        crate::shell::side(ui, dock.default_size(248.0).size_range(180.0..=420.0).resizable(true).frame(shell::panel_frame(&t)), |ui| {
+            if shell::grip(ui, &t, app_c, &lang::cad("ui.layers_drawing"), false, true) == shell::GripAct::Close {
+                act = Some(("layers.close", Params::default()));
+            }
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                shell::section_frame().show(ui, |ui| {
+                    shell::section_head(ui, &t, &lang::cad("ui.layers"), |ui| {
+                        if !editing {
+                            if shell::link(ui, &t, "", &lang::cad("opt.showall")).clicked() {
+                                act = Some(("layer.all", Params::default()));
                             }
-                            // ui.inc: Tools (the layer commands' menu), then + New layer (right to left here)
-                            let tools = shell::link(ui, &t, "", &lang::cad("layers.tools")).on_hover_text(lang::cad("layers.tools.title"));
-                            egui::Popup::menu(&tools).show(|ui| {
-                                for x in [
-                                    Some(("LAYISO", "layers.tools.iso")),
-                                    Some(("LAYUNISO", "layers.tools.uniso")),
-                                    Some(("LAYOFF", "layers.tools.off")),
-                                    Some(("LAYFRZ", "layers.tools.frz")),
-                                    Some(("LAYMCUR", "layers.tools.mcur")),
-                                    None,
-                                    Some(("LAYON", "layers.tools.on")),
-                                    Some(("LAYTHW", "layers.tools.thw")),
-                                    None,
-                                    Some(("LAYMRG", "layers.tools.mrg")),
-                                    Some(("LAYDEL", "layers.tools.del")),
-                                    Some(("RENAME", "layers.tools.ren")),
-                                ] {
-                                    match x {
-                                        None => {
-                                            ui.separator();
-                                        }
-                                        Some((cmd, key)) => {
-                                            let label = lang::cad(key);
-                                            if ui.button(format!("{label}    {cmd}")).clicked() {
-                                                tool_cmd = Some((cmd, label));
-                                                ui.close();
-                                            }
+                            return;
+                        }
+                        // ui.inc: Tools (the layer commands' menu), then + New layer (right to left here)
+                        let tools = shell::link(ui, &t, "", &lang::cad("layers.tools")).on_hover_text(lang::cad("layers.tools.title"));
+                        egui::Popup::menu(&tools).show(|ui| {
+                            for x in [
+                                Some(("LAYISO", "layers.tools.iso")),
+                                Some(("LAYUNISO", "layers.tools.uniso")),
+                                Some(("LAYOFF", "layers.tools.off")),
+                                Some(("LAYFRZ", "layers.tools.frz")),
+                                Some(("LAYMCUR", "layers.tools.mcur")),
+                                None,
+                                Some(("LAYON", "layers.tools.on")),
+                                Some(("LAYTHW", "layers.tools.thw")),
+                                None,
+                                Some(("LAYMRG", "layers.tools.mrg")),
+                                Some(("LAYDEL", "layers.tools.del")),
+                                Some(("RENAME", "layers.tools.ren")),
+                            ] {
+                                match x {
+                                    None => {
+                                        ui.separator();
+                                    }
+                                    Some((cmd, key)) => {
+                                        let label = lang::cad(key);
+                                        if ui.button(format!("{label}    {cmd}")).clicked() {
+                                            tool_cmd = Some((cmd, label));
+                                            ui.close();
                                         }
                                     }
                                 }
-                            });
-                            if shell::link(ui, &t, "plus", &lang::cad("ui.new_layer")).clicked() {
-                                new_layer = if new_layer.is_some() { None } else { Some(String::new()) };
                             }
                         });
-                        // the New layer form (ui.inc data-layer-form): a name and Add
-                        if let Some(name) = new_layer.as_mut() {
-                            let mut add = false;
-                            ui.horizontal(|ui| {
-                                let r =
-                                    ui.add(shell::field(name).hint_text(lang::cad("ui.layer_name")).desired_width(140.0).char_limit(255));
-                                add = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                                add |= ui.add(shell::Btn::primary(lang::cad("ui.add"))).clicked();
-                            });
-                            if add && !name.trim().is_empty() {
-                                act = Some(("layer.new", Params { name: Some(name.trim().to_string()), ..Default::default() }));
-                            }
+                        if shell::link(ui, &t, "plus", &lang::cad("ui.new_layer")).clicked() {
+                            new_layer = if new_layer.is_some() { None } else { Some(String::new()) };
                         }
-                        for (name, c) in &layers {
-                            let f = flags.get(name).copied().unwrap_or([true, false, false, true]);
-                            let on = if editing { f[0] && !f[1] } else { !self.hidden.contains(name) };
-                            let cur = current.as_deref() == Some(name.as_str());
-                            ui.horizontal(|ui| {
-                                ui.set_min_height(32.0);
-                                ui.spacing_mut().item_spacing.x = 8.0;
-                                if editing {
-                                    // the current dot: a click makes the layer current (cadcraft.js setCurrent)
-                                    let (r, resp) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::click());
-                                    if cur {
-                                        ui.painter().circle_filled(r.center(), 5.5, t.text_strong);
-                                    } else {
-                                        ui.painter().circle_stroke(r.center(), 5.0, egui::Stroke::new(1.0, t.line));
-                                    }
-                                    let tip = lang::cad(if cur { "app.current_layer" } else { "app.make_current" });
-                                    if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !cur {
-                                        act = Some(("layer.current", Params { name: Some(name.clone()), ..Default::default() }));
-                                    }
+                    });
+                    // the New layer form (ui.inc data-layer-form): a name and Add
+                    if let Some(name) = new_layer.as_mut() {
+                        let mut add = false;
+                        ui.horizontal(|ui| {
+                            let r = ui.add(shell::field(name).hint_text(lang::cad("ui.layer_name")).desired_width(140.0).char_limit(255));
+                            add = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            add |= ui.add(shell::Btn::primary(lang::cad("ui.add"))).clicked();
+                        });
+                        if add && !name.trim().is_empty() {
+                            act = Some(("layer.new", Params { name: Some(name.trim().to_string()), ..Default::default() }));
+                        }
+                    }
+                    // the layer filter bar (0.12.1 layerfilters-ui.js: the filter in use narrows the list below) and the
+                    // layer states drop-down (buildStatesBar: choosing a state restores it with the properties last
+                    // chosen). Inside the panel: drawn before it they lay on the bare window.
+                    layerfilters_ui::bar(self, ui);
+                    if let Some(lines) = layerstates_ui::bar(self, ui) {
+                        state_lines = lines;
+                    }
+                    for (name, c) in &layers {
+                        let f = flags.get(name).copied().unwrap_or([true, false, false, true]);
+                        let on = if editing { f[0] && !f[1] } else { !self.hidden.contains(name) };
+                        let cur = current.as_deref() == Some(name.as_str());
+                        ui.horizontal(|ui| {
+                            ui.set_min_height(32.0);
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            if editing {
+                                // the current dot: a click makes the layer current (cadcraft.js setCurrent)
+                                let (r, resp) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::click());
+                                if cur {
+                                    ui.painter().circle_filled(r.center(), 5.5, t.text_strong);
+                                } else {
+                                    ui.painter().circle_stroke(r.center(), 5.0, egui::Stroke::new(1.0, t.line));
                                 }
-                                shell::swatch(ui, &t, 16.0, *c);
-                                let font = if cur { theme::bold(14.0) } else { egui::FontId::proportional(14.0) };
-                                let ink = if on { t.text } else { t.text_disabled };
-                                // a long name ends in … before the flags (0.7 `.cc-layer-name`: text-overflow ellipsis)
-                                let room = (ui.available_width() - if editing { 100.0 } else { 30.0 }).max(30.0);
-                                let nr = ui
-                                    .allocate_ui_with_layout(
-                                        egui::vec2(room, 22.0),
-                                        egui::Layout::left_to_right(egui::Align::Center),
-                                        |ui| {
-                                            ui.add(
-                                                egui::Label::new(RichText::new(name).font(font).color(ink))
-                                                    .truncate()
-                                                    .sense(egui::Sense::click()),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                if editing && nr.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                let tip = lang::cad(if cur { "app.current_layer" } else { "app.make_current" });
+                                if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !cur {
                                     act = Some(("layer.current", Params { name: Some(name.clone()), ..Default::default() }));
                                 }
-                                if editing {
-                                    // the flags, right to left: plot, lock, freeze, on (0.7: pressed ones in the orange)
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        ui.spacing_mut().item_spacing.x = 2.0;
-                                        for (key, pressed, icon, tip) in [
-                                            ("plot", !f[3], "printer", if f[3] { "app.do_not_plot_layer" } else { "app.plot_layer" }),
-                                            (
-                                                "locked",
-                                                f[2],
-                                                if f[2] { "lock" } else { "unlock" },
-                                                if f[2] { "app.layer.unlock" } else { "app.layer.lock" },
-                                            ),
-                                            ("frozen", f[1], "snow", if f[1] { "app.layer.thaw" } else { "app.layer.freeze" }),
-                                            (
-                                                "on",
-                                                !f[0],
-                                                if f[0] { "eye" } else { "eye-slash" },
-                                                if f[0] { "app.turn_off" } else { "app.turn_on" },
-                                            ),
-                                        ] {
-                                            let (r, resp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
-                                            if resp.hovered() {
-                                                ui.painter().rect(
-                                                    r,
-                                                    2.0,
-                                                    t.hover,
-                                                    egui::Stroke::new(1.0, t.line),
-                                                    egui::StrokeKind::Inside,
-                                                );
-                                            }
-                                            let col = if pressed { t.layers[6] } else { t.text_dim };
-                                            ribbon::paint_icon(
-                                                ui.painter(),
-                                                egui::Rect::from_center_size(r.center(), egui::vec2(15.0, 15.0)),
-                                                icon,
-                                                col,
-                                            );
-                                            if resp.on_hover_text(lang::cad(tip)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
-                                            {
-                                                act = Some((
-                                                    "layer.flag",
-                                                    Params { name: Some(format!("{name}={key}")), ..Default::default() },
-                                                ));
-                                            }
-                                        }
-                                    });
-                                    return;
-                                }
+                            }
+                            shell::swatch(ui, &t, 16.0, *c);
+                            let font = if cur { theme::bold(14.0) } else { egui::FontId::proportional(14.0) };
+                            let ink = if on { t.text } else { t.text_disabled };
+                            // a long name ends in … before the flags (0.7 `.cc-layer-name`: text-overflow ellipsis)
+                            let room = (ui.available_width() - if editing { 100.0 } else { 30.0 }).max(30.0);
+                            let nr = ui
+                                .allocate_ui_with_layout(egui::vec2(room, 22.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                    ui.add(
+                                        egui::Label::new(RichText::new(name).font(font).color(ink)).truncate().sense(egui::Sense::click()),
+                                    )
+                                })
+                                .inner;
+                            if editing && nr.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                act = Some(("layer.current", Params { name: Some(name.clone()), ..Default::default() }));
+                            }
+                            if editing {
+                                // the flags, right to left: plot, lock, freeze, on (0.7: pressed ones in the orange)
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    let (r, resp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
-                                    if resp.hovered() {
-                                        ui.painter().rect(r, 2.0, t.hover, egui::Stroke::new(1.0, t.line), egui::StrokeKind::Inside);
-                                    }
-                                    ribbon::paint_icon(
-                                        ui.painter(),
-                                        egui::Rect::from_center_size(r.center(), egui::vec2(15.0, 15.0)),
-                                        if on { "eye" } else { "eye-slash" },
-                                        t.text_dim,
-                                    );
-                                    if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                                        act = Some(("layer.toggle", Params { name: Some(name.clone()), ..Default::default() }));
+                                    ui.spacing_mut().item_spacing.x = 2.0;
+                                    for (key, pressed, icon, tip) in [
+                                        ("plot", !f[3], "printer", if f[3] { "app.do_not_plot_layer" } else { "app.plot_layer" }),
+                                        (
+                                            "locked",
+                                            f[2],
+                                            if f[2] { "lock" } else { "unlock" },
+                                            if f[2] { "app.layer.unlock" } else { "app.layer.lock" },
+                                        ),
+                                        ("frozen", f[1], "snow", if f[1] { "app.layer.thaw" } else { "app.layer.freeze" }),
+                                        (
+                                            "on",
+                                            !f[0],
+                                            if f[0] { "eye" } else { "eye-slash" },
+                                            if f[0] { "app.turn_off" } else { "app.turn_on" },
+                                        ),
+                                    ] {
+                                        let (r, resp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
+                                        if resp.hovered() {
+                                            ui.painter().rect(r, 2.0, t.hover, egui::Stroke::new(1.0, t.line), egui::StrokeKind::Inside);
+                                        }
+                                        let col = if pressed { t.layers[6] } else { t.text_dim };
+                                        ribbon::paint_icon(
+                                            ui.painter(),
+                                            egui::Rect::from_center_size(r.center(), egui::vec2(15.0, 15.0)),
+                                            icon,
+                                            col,
+                                        );
+                                        if resp.on_hover_text(lang::cad(tip)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                            act =
+                                                Some(("layer.flag", Params { name: Some(format!("{name}={key}")), ..Default::default() }));
+                                        }
                                     }
                                 });
-                            });
-                        }
-                        if editing {
-                            shell::note(ui, &t, &lang::cad("ui.filled_dot_current_layer"));
-                        }
-                    });
-                    if editing {
-                        shell::section_rule(ui, &t);
-                        shell::section_frame().show(ui, |ui| {
-                            shell::section_head(ui, &t, &lang::cad("ui.blocks"), |ui| {
-                                if shell::link(ui, &t, "", &lang::cad("ui.library_2")).clicked() {
-                                    act = Some(("lib.open", Params::default()));
+                                return;
+                            }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let (r, resp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
+                                if resp.hovered() {
+                                    ui.painter().rect(r, 2.0, t.hover, egui::Stroke::new(1.0, t.line), egui::StrokeKind::Inside);
                                 }
-                            });
-                            if blocks.is_empty() {
-                                let note = format!(
-                                    "{} {} {} B {}",
-                                    lang::cad("ui.no_blocks_yet_select"),
-                                    lang::cad("ui.make"),
-                                    lang::cad("ui.or_type"),
-                                    lang::cad("ui.turn_them_into_block")
+                                ribbon::paint_icon(
+                                    ui.painter(),
+                                    egui::Rect::from_center_size(r.center(), egui::vec2(15.0, 15.0)),
+                                    if on { "eye" } else { "eye-slash" },
+                                    t.text_dim,
                                 );
-                                shell::note(ui, &t, &note);
-                            } else {
-                                for (name, uses) in blocks.iter().take(300) {
-                                    ui.horizontal(|ui| {
-                                        ui.set_min_height(26.0);
-                                        ui.add(egui::Label::new(RichText::new(name).size(14.0).color(t.text)).truncate());
-                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                            // the JS's own word for the button ("Insert", not in its catalog)
-                                            if shell::link(ui, &t, "", "Insert").clicked() {
-                                                act = Some(("block.insert", Params { name: Some(name.clone()), ..Default::default() }));
-                                            }
-                                            ui.label(RichText::new(format!("{uses}×")).size(14.0).color(t.text_dim));
-                                        });
-                                    });
-                                }
-                                if blocks.len() > 300 {
-                                    shell::note(
-                                        ui,
-                                        &t,
-                                        &lang::t(&lang::CADCRAFT, "app.blocks.more", &[("count", (blocks.len() - 300).to_string())]),
-                                    );
-                                }
-                            }
-                        });
-                        shell::section_rule(ui, &t);
-                        shell::section_frame().show(ui, |ui| {
-                            shell::section_head(ui, &t, &lang::cad("sheetset.h"), |ui| {
-                                if shell::link(ui, &t, "", &lang::cad("sheetset.menu")).clicked() {
-                                    act = Some(("ss.show", Params::default()));
+                                if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                    act = Some(("layer.toggle", Params { name: Some(name.clone()), ..Default::default() }));
                                 }
                             });
-                            if self.sheetset.set.is_none() {
-                                shell::note(ui, &t, &lang::cad("sheetset.empty"));
-                            }
                         });
                     }
+                    if editing {
+                        shell::note(ui, &t, &lang::cad("ui.filled_dot_current_layer"));
+                    }
+                });
+                if editing {
                     shell::section_rule(ui, &t);
                     shell::section_frame().show(ui, |ui| {
-                        shell::section_head(ui, &t, &lang::cad("ui.drawing"), |_| {});
-                        egui::Grid::new("cc-dl").num_columns(2).spacing(egui::vec2(12.0, 4.0)).show(ui, |ui| {
-                            for (k, v) in &facts {
-                                shell::note(ui, &t, k);
-                                ui.label(RichText::new(v).size(14.0).color(t.text));
-                                ui.end_row();
+                        shell::section_head(ui, &t, &lang::cad("ui.blocks"), |ui| {
+                            if shell::link(ui, &t, "", &lang::cad("ui.library_2")).clicked() {
+                                act = Some(("lib.open", Params::default()));
                             }
                         });
+                        if blocks.is_empty() {
+                            let note = format!(
+                                "{} {} {} B {}",
+                                lang::cad("ui.no_blocks_yet_select"),
+                                lang::cad("ui.make"),
+                                lang::cad("ui.or_type"),
+                                lang::cad("ui.turn_them_into_block")
+                            );
+                            shell::note(ui, &t, &note);
+                        } else {
+                            for (name, uses) in blocks.iter().take(300) {
+                                ui.horizontal(|ui| {
+                                    ui.set_min_height(26.0);
+                                    ui.add(egui::Label::new(RichText::new(name).size(14.0).color(t.text)).truncate());
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        // the JS's own word for the button ("Insert", not in its catalog)
+                                        if shell::link(ui, &t, "", "Insert").clicked() {
+                                            act = Some(("block.insert", Params { name: Some(name.clone()), ..Default::default() }));
+                                        }
+                                        ui.label(RichText::new(format!("{uses}×")).size(14.0).color(t.text_dim));
+                                    });
+                                });
+                            }
+                            if blocks.len() > 300 {
+                                shell::note(
+                                    ui,
+                                    &t,
+                                    &lang::t(&lang::CADCRAFT, "app.blocks.more", &[("count", (blocks.len() - 300).to_string())]),
+                                );
+                            }
+                        }
+                    });
+                    shell::section_rule(ui, &t);
+                    shell::section_frame().show(ui, |ui| {
+                        shell::section_head(ui, &t, &lang::cad("sheetset.h"), |ui| {
+                            if shell::link(ui, &t, "", &lang::cad("sheetset.menu")).clicked() {
+                                act = Some(("ss.show", Params::default()));
+                            }
+                        });
+                        if self.sheetset.set.is_none() {
+                            shell::note(ui, &t, &lang::cad("sheetset.empty"));
+                        }
+                    });
+                }
+                shell::section_rule(ui, &t);
+                shell::section_frame().show(ui, |ui| {
+                    shell::section_head(ui, &t, &lang::cad("ui.drawing"), |_| {});
+                    egui::Grid::new("cc-dl").num_columns(2).spacing(egui::vec2(12.0, 4.0)).show(ui, |ui| {
+                        for (k, v) in &facts {
+                            shell::note(ui, &t, k);
+                            ui.label(RichText::new(v).size(14.0).color(t.text));
+                            ui.end_row();
+                        }
                     });
                 });
-            },
-        );
+            });
+        });
+        for l in state_lines {
+            self.run_ui("cmd.line", &Params { name: Some(l), ..Params::default() });
+        }
         self.look.new_layer = if matches!(act, Some(("layer.new", _))) { None } else { new_layer };
         if let Some((cmd, label)) = tool_cmd {
             ribbon::press_pub(self, cmd, &label);
@@ -4003,54 +4071,55 @@ impl UiApp {
         let mut open3d = false;
         let mut extra_act: Option<&'static str> = None;
         let in3d = cad3dtab::showing(self) || extra.iter().any(|e| e.selected);
-        // 0.7 `.cc-tabs`: 30 px under the drawing, a 1 px line over it; the open tab on the sheet with a 2 px action rule
-        egui::Panel::bottom("tabs")
-            .exact_size(30.0)
-            .frame(egui::Frame::new().fill(t.panel).inner_margin(egui::Margin { left: 8, right: 8, top: 1, bottom: 0 }))
-            .show(ui, |ui| {
-                let full = ui.max_rect();
-                ui.painter().line_segment(
-                    [egui::pos2(full.left() - 8.0, full.top() - 0.5), egui::pos2(full.right() + 8.0, full.top() - 0.5)],
-                    egui::Stroke::new(1.0, t.line),
-                );
-                egui::ScrollArea::horizontal().show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        for (i, (n, paper)) in names.iter().enumerate() {
-                            let label = numbers.get(i).cloned().flatten().unwrap_or_else(|| n.clone());
-                            let mut r = shell::tab(ui, &t, &label, i == self.space && !in3d);
-                            if *paper && editing {
-                                r = r.on_hover_text(crate::edit::lang_text("app.tab.sheet", &[("name", n.clone())]));
-                            }
-                            if r.clicked() {
-                                pick = Some(i);
-                            }
-                            // cadcraft.js renderTabs: Model, 3D, then the sheets
-                            if i == 0
-                                && editing
-                                && shell::tab(ui, &t, "3D", in3d)
-                                    .on_hover_text(crate::edit::lang_text("app.model_3d_drawing_ground", &[]))
-                                    .clicked()
-                            {
-                                open3d = true;
-                            }
+        // 0.7 `.cc-tabs`: 30 px under the drawing, a 1 px line over it; the open tab on the sheet with a 2 px action rule.
+        // A layout's `viewtabs` block placed "view-top" puts the same tabs over the drawing, the line under them.
+        let on_top = self.ws_block("viewtabs").is_some_and(|b| b.place == "view-top");
+        let (bar, margin) = if on_top {
+            (egui::Panel::top("tabs_top"), egui::Margin { left: 8, right: 8, top: 0, bottom: 1 })
+        } else {
+            (egui::Panel::bottom("tabs"), egui::Margin { left: 8, right: 8, top: 1, bottom: 0 })
+        };
+        bar.exact_size(30.0).frame(egui::Frame::new().fill(t.panel).inner_margin(margin)).show(ui, |ui| {
+            let full = ui.max_rect();
+            let y = if on_top { full.bottom() + 0.5 } else { full.top() - 0.5 };
+            ui.painter()
+                .line_segment([egui::pos2(full.left() - 8.0, y), egui::pos2(full.right() + 8.0, y)], egui::Stroke::new(1.0, t.line));
+            egui::ScrollArea::horizontal().show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    for (i, (n, paper)) in names.iter().enumerate() {
+                        let label = numbers.get(i).cloned().flatten().unwrap_or_else(|| n.clone());
+                        let mut r = shell::tab(ui, &t, &label, i == self.space && !in3d);
+                        if *paper && editing {
+                            r = r.on_hover_text(crate::edit::lang_text("app.tab.sheet", &[("name", n.clone())]));
                         }
-                        for e in &extra {
-                            if shell::tab(ui, &t, &e.label, e.selected).on_hover_text(&e.title).clicked() {
-                                extra_act = Some(e.cmd);
-                            }
+                        if r.clicked() {
+                            pick = Some(i);
                         }
-                        // cadcraft.js's "+" tab: a new sheet (LAYOUT)
-                        if editing
-                            && shell::tab(ui, &t, "+", false)
-                                .on_hover_text(crate::edit::lang_text("ui.new_sheet_layout_title", &[]))
+                        // cadcraft.js renderTabs: Model, 3D, then the sheets
+                        if i == 0
+                            && editing
+                            && shell::tab(ui, &t, "3D", in3d)
+                                .on_hover_text(crate::edit::lang_text("app.model_3d_drawing_ground", &[]))
                                 .clicked()
                         {
-                            add = true;
+                            open3d = true;
                         }
-                    });
+                    }
+                    for e in &extra {
+                        if shell::tab(ui, &t, &e.label, e.selected).on_hover_text(&e.title).clicked() {
+                            extra_act = Some(e.cmd);
+                        }
+                    }
+                    // cadcraft.js's "+" tab: a new sheet (LAYOUT)
+                    if editing
+                        && shell::tab(ui, &t, "+", false).on_hover_text(crate::edit::lang_text("ui.new_sheet_layout_title", &[])).clicked()
+                    {
+                        add = true;
+                    }
                 });
             });
+        });
         if let Some(i) = pick {
             self.run_ui("space.select", &Params { index: Some(i), ..Default::default() });
         }
