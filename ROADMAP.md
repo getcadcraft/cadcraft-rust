@@ -130,6 +130,24 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-08 SER250: the pages after the merge. Richard merged the port (`c3e90d07`, PR #2 at `84315eb`) and put
+eight commits on top of it: the software-OpenGL spike (`softgl/`, Mesa 25.0.7 llvmpipe/softpipe, `cadcraft-egui` in a
+LibGUI window), `RELEASE.md` and `release.sh`, the PRO-cad1 ribbon work, and `f0a33d07`, which replaced the product's
+libc fork with the published 0.2.191 plus a SerenityOS module **in the tree** (`ports/serenity/vendor/libc`,
+`SERENITY.md`). Several of this port's pages still described the fork, so they now say what the tree does:
+`provision/inputs.env` names `ports/serenity/vendor/libc` (nothing is fetched for the product's libc any more),
+`provision/README.md`'s "two libc pins" became "the two libcs" with only the toolchain's pin remote, and `RUST-STD.md`'s
+"what our fork is not" became the history of why that fork existed and what replaced it. `STATUS.md` gained the second
+frontend (the egui window on libOSMesa), so the handoff note is not silently one frontend short. The two crates the
+spike vendored never declared the port's target in their check-cfg, so a host build printed seven `unexpected cfg
+condition value` warnings (the class fixed for getrandom in SER244): `ports/serenity/vendor/{libc,libloading}/Cargo.toml`
+now allow `target_os = "serenity"`. Also recorded for whoever hits it: a host `cargo check` can panic with `invalid enum
+variant tag while decoding `Edition`, expected 0..5, actual 111` after a rustc crash - that is a corrupt `.rmeta` under
+`target/`, cured by deleting it (`cargo clean -p`, or `target/debug` wholesale), not a source error. Verified:
+`cargo check --workspace` clean after that clean, and `ports/serenity/build.sh check` builds all thirteen target crates
+for `x86_64-unknown-serenity` against the vendored libc; the seven check-cfg warnings are gone, and the only warnings
+left in those builds are third-party (`getrandom`'s deprecated `libc::INT_MAX`, `wgpu-core`'s unfulfilled `expect`) or
+upstream's unused dependencies in `cc-cad`/`cc-drawing`/`cc-io-dwg`.
 - 2026-12-07 SER249: Jakt is part of the distribution, so it is provisioned rather than disabled. This checkout
 writes five userland files in Jakt (`Weather`'s four and `hello-world`), and `Meta/CMake/jakt.cmake` does not fail
 without the compiler - it forces `ENABLE_JAKT` off, and the image is built without them. This machine's image had been

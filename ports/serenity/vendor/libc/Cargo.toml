@@ -232,3 +232,11 @@ unnecessary_semicolon = "warn"
 
 [lints.rust]
 unused_qualifications = "allow"
+
+[lints.rust.unexpected_cfgs]
+level = "warn"
+priority = 0
+# the port's target; the host toolchain does not know the value
+check-cfg = [
+    'cfg(target_os, values("serenity"))',
+]

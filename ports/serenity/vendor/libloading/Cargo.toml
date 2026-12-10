@@ -87,4 +87,6 @@ priority = 0
 check-cfg = [
     "cfg(libloading_docs)",
     'cfg(target_os, values("cygwin"))',
+    # the port's target; the host toolchain does not know the value
+    'cfg(target_os, values("serenity"))',
 ]

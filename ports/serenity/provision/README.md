@@ -67,15 +67,19 @@ running it on its own is safe.
   (`Meta/CMake/{unicode,cldr}_data.cmake`); on an offline machine, pre-place the archives under
   `Build/caches/{UCD,CLDR}` or configure `-DENABLE_UNICODE_DATABASE_DOWNLOAD=OFF`.
 
-## Two `libc` pins, on purpose
+## The two `libc`s
 
 std's own build pins `libc 1.0.0-alpha.5`, and `toolchain/library.patch` redirects crates.io to
-`ADKaster/rust-libc` at `29368b4` (the tree the local install used, made public). The port's crates
-use `libc 0.2`'s API, and the workspace `Cargo.toml` patches *that* to `erkinalp/rust-libc` at
-`6f50cb95`. They are different major versions for different consumers; don't merge them.
+`ADKaster/rust-libc` at `29368b4` (the tree the local install used, made public). That one is fetched, and it is
+the toolchain's alone.
 
-The toolchain on this host was built with a **local directory** for the first one
-(`libc = { path = "…/libc-main" }`). `toolchain/library.patch` as shipped differs from that install in
-exactly that line — the path became the git rev above, and nothing else changed. The patch was verified
-by applying it to a stock `nightly-2026-11-07` `library/` and diffing against the installed one: the only
-remaining difference is that line.
+The product's crates use `libc 0.2`, and since `f0a33d07` (2026-12-07) it is **in the tree**:
+`ports/serenity/vendor/libc` is the published 0.2.191 with `src/unix/serenity/` added and three small edits
+(`SERENITY.md` there), patched in by the root `Cargo.toml`. There is no remote fork to fetch any more, and every
+other platform compiles exactly what crates.io publishes.
+
+The toolchain on this host was built with a **local directory** for the std one
+(`libc = { path = "…/libc-main" }`). `toolchain/library.patch` as shipped differs from that install in exactly
+that line — the path became the git rev above, and nothing else changed. The patch was verified by applying it to a
+stock `nightly-2026-11-07` `library/` and diffing against the installed one: the only remaining difference is that
+line.

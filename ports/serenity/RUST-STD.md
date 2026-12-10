@@ -34,10 +34,11 @@ Three pieces, none of them new:
    shared `serenity-std`: see the note at the end), so `libstd` is compiled from
    source for the target and lands in `target/x86_64-unknown-serenity/debug/build/std/*/out/libstd-*.rlib`.
    std then takes its *unix* PAL, because the spec says the family is unix.
-3. **A patched `libc`, twice** — the product's crates patch crates.io to `erkinalp/rust-libc` @ `6f50cb95` (the
-   **libc-0.2-style** API plus `src/unix/serenity/mod.rs`, 1 312 lines of declarations, the 2022-era module), and
-   std's own build patches *its* `libc 1.0.0-alpha.5` to `ADKaster/rust-libc` @ `29368b4`. They are different major
-   versions for different consumers; both are in `provision/inputs.env`.
+3. **A patched `libc`, twice** — the product's crates patch crates.io to `ports/serenity/vendor/libc`: the
+   **published 0.2.191** with `src/unix/serenity/` added (the 2022-era declarations, adapted; the file
+   `SERENITY.md` there lists the edits), so every other platform compiles what crates.io publishes. std's own build
+   patches *its* `libc 1.0.0-alpha.5` to `ADKaster/rust-libc` @ `29368b4`. Different major versions for different
+   consumers; both are in `provision/inputs.env`.
 
 ## How the toolchain is made, and how to make it
 
@@ -66,22 +67,17 @@ The shipped toolchain is what `library.patch` encodes.
 That is why the app can use `std::fs`, `std::rc`, `std::cell`, `std::time` and run on the target while rustc has
 never heard of SerenityOS.
 
-## What our fork is *not* (a trap worth avoiding)
+## The old fork, and what replaced it
 
-It is tempting to say "just sync the fork with libc#5681". We cannot, or at least not mechanically: **the upstream
-port moved to libc's new layout**. In that PR `src/unix/serenity/mod.rs` is three lines —
+Until 2026-12-07 the product pinned a fork (libc 0.2.131 of 2022, relabelled 0.2.191). The reason to hold it was that
+the upstream SerenityOS work had moved to libc's **`new/` layout** (59 files under `src/new/serenity/`), while std
+still depended on libc 0.2 — so "pick up the new declarations" was not a mechanical merge, and a fork was not
+crates.io for anyone else.
 
-```rust
-// Serenity declarations are defined in new/
-pub use crate::new::*;
-```
-
-— and the declarations live in `src/new/serenity/…` (59 files, mirroring SerenityOS's own `Kernel/API/POSIX/*`
-headers). Ours is the older single-file 0.2 module. Rebasing onto `new/` is a different task from "pick up new
-declarations", and std today pins libc **0.2**, which is the line our fork serves.
-
-So: keep the fork on 0.2 while std depends on 0.2, and treat the new layout as the thing to move to *with* a libc
-1.0 / std bump, not before.
+`f0a33d07` settled it the other way: the *published* 0.2.191 with one `src/unix/serenity/mod.rs` and a few edits to
+`src/unix/mod.rs`, patched in by the root `Cargo.toml` (`ports/serenity/vendor/libc/SERENITY.md` records them). It is
+still the 0.2 line, it is in the tree, and nothing on any other platform changes. The `new/` layout remains the thing
+to move to *with* a libc 1.0 / std bump.
 
 ## What it costs, and the one we fixed
 
@@ -92,11 +88,10 @@ So: keep the fork on 0.2 while std depends on 0.2, and treat the new layout as t
   `TOOLCHAIN=` overrides. Keep that in mind before blaming a build on the code.
 * **A pinned, nightly toolchain.** `-Zbuild-std` is unstable; every nightly bump can move under us, and the JSON
   spec is ours to maintain.
-* **crates.io compatibility.** Any dependency that touches `libc` resolves against our fork, and a fork is not
-  crates.io: `cargo test --workspace` on the host broke because the fork predates libc 0.2.190's generated
-  `Default` impls and `wgpu-hal` calls `libc::timespec::default()`. Fixed 2026-11-10 in the fork:
-  `impl Default for timespec` / `timeval` (zero value, as upstream's generated impls are). Verified standalone —
-  a crate with `libc = { path = …/libc-serenity }` calling `timespec::default()` builds again.
+* **crates.io compatibility.** This used to bite: while the product pinned a fork, every dependency that touches
+  `libc` resolved to it, and the fork predated libc 0.2.190's generated `Default` impls (`wgpu-hal` calls
+  `libc::timespec::default()`). The fork was fixed on 2026-11-10, and `f0a33d07` removed the class of problem by
+  vendoring the published crate instead.
 * **`std::sys` gaps that only show when a crate uses them**: threads, sockets, signals, process. The app uses
   files, `Rc`/`RefCell` and time, so it never notices — a net or thread-using dependency would.
 
