@@ -1,5 +1,10 @@
 # CadCraft in Rust (test version)
 
+> **This repository has moved.** The code, with its whole history (the same commits and authors), continues in
+> **[getcadcraft/ports](https://github.com/getcadcraft/ports)**, under `serenity/`: CadCraft Studio in `studio/`, the
+> eight apps in `apps/`, shared code in `lib/`. This repository is archived and kept as it was on 2026-12-11, with its
+> pull requests and branches. New work, issues and pull requests go to `getcadcraft/ports`.
+
 A test version of [CadCraft](https://getcadcraft.com) written in Rust: the same apps, files and help as the
 JavaScript CadCraft 0.5, rebuilt on one Rust codebase for the desktop and the browser (WebAssembly + WebGPU).
 It is a test version; CadCraft itself is the JavaScript build.
